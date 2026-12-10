@@ -15,7 +15,7 @@ Personal app to track repairs, replacements and upgrades for my vehicles
   status (planned | in_progress | done), priority (low | medium | high),
   estimatedCost, actualCost, completedAt, mileageAtCompletion, notes
 - Task belongs to a vehicle; status goes planned -> in_progress -> done.
-  A done task IS the service history - no separate history entity.s
+  A done task IS the service history - no separate history entity.
 
 ## Rules
 
