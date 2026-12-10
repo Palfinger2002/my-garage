@@ -1,0 +1,620 @@
+const { test, describe, beforeEach } = require('node:test');
+const assert = require('node:assert');
+const request = require('supertest');
+const { createApp } = require('../app');
+const { createStore } = require('../db/store');
+
+const validVehicle = (overrides = {}) => ({
+  type: 'car',
+  name: 'Daily',
+  make: 'Toyota',
+  model: 'Corolla',
+  ...overrides,
+});
+
+const validTask = (overrides = {}) => ({
+  title: 'Change oil',
+  category: 'maintenance',
+  status: 'in_progress',
+  priority: 'high',
+  estimatedCost: 80,
+  actualCost: 75.5,
+  completedAt: '2026-12-01',
+  mileageAtCompletion: 121000,
+  notes: 'synthetic 5W-30',
+  ...overrides,
+});
+
+let app;
+let store;
+let vehicle;
+beforeEach(() => {
+  store = createStore();
+  app = createApp(store);
+  vehicle = store.createVehicle(validVehicle());
+});
+
+const tasksUrl = (vehicleId = vehicle.id) => `/vehicles/${vehicleId}/tasks`;
+const taskUrl = (taskId, vehicleId = vehicle.id) => `${tasksUrl(vehicleId)}/${taskId}`;
+
+const assertError = (res, status) => {
+  assert.strictEqual(res.status, status);
+  assert.strictEqual(typeof res.body.error, 'string');
+  assert.ok(res.body.error.length > 0);
+};
+
+const createTask = async (overrides, vehicleId = vehicle.id) => {
+  const res = await request(app).post(tasksUrl(vehicleId)).send(validTask(overrides));
+  assert.strictEqual(res.status, 201);
+  return res.body;
+};
+
+describe('POST /vehicles/:id/tasks', () => {
+  test('creates a task: 201, generated id, vehicleId from the URL, given fields, persisted', async () => {
+    const res = await request(app).post(tasksUrl()).send(validTask());
+
+    assert.strictEqual(res.status, 201);
+    assert.strictEqual(typeof res.body.id, 'string');
+    assert.deepStrictEqual(res.body, { ...validTask(), id: res.body.id, vehicleId: vehicle.id });
+    assert.deepStrictEqual(store.getTask(vehicle.id, res.body.id), res.body);
+  });
+
+  test('only title and category are required; status defaults to planned, priority to medium', async () => {
+    const res = await request(app)
+      .post(tasksUrl())
+      .send({ title: 'Replace brake pads', category: 'replace' });
+
+    assert.strictEqual(res.status, 201);
+    assert.deepStrictEqual(res.body, {
+      id: res.body.id,
+      vehicleId: vehicle.id,
+      title: 'Replace brake pads',
+      category: 'replace',
+      status: 'planned',
+      priority: 'medium',
+    });
+  });
+
+  test('accepts every category, status and priority', async () => {
+    for (const category of ['repair', 'replace', 'upgrade', 'maintenance']) {
+      assert.strictEqual((await request(app).post(tasksUrl()).send(validTask({ category }))).status, 201);
+    }
+    for (const status of ['planned', 'in_progress', 'done']) {
+      assert.strictEqual((await request(app).post(tasksUrl()).send(validTask({ status }))).status, 201);
+    }
+    for (const priority of ['low', 'medium', 'high']) {
+      assert.strictEqual((await request(app).post(tasksUrl()).send(validTask({ priority }))).status, 201);
+    }
+  });
+
+  test('can be created as done without completedAt or mileageAtCompletion', async () => {
+    const res = await request(app)
+      .post(tasksUrl())
+      .send({ title: 'Swap tyres', category: 'maintenance', status: 'done' });
+
+    assert.strictEqual(res.status, 201);
+    assert.strictEqual(res.body.status, 'done');
+    assert.strictEqual('completedAt' in res.body, false);
+    assert.strictEqual('mileageAtCompletion' in res.body, false);
+  });
+
+  test('ignores id, vehicleId and unknown fields in the body', async () => {
+    const other = store.createVehicle(validVehicle({ name: 'Other' }));
+
+    const res = await request(app)
+      .post(tasksUrl())
+      .send(validTask({ id: 'my-own-id', vehicleId: other.id, color: 'red' }));
+
+    assert.strictEqual(res.status, 201);
+    assert.notStrictEqual(res.body.id, 'my-own-id');
+    assert.strictEqual(res.body.vehicleId, vehicle.id);
+    assert.strictEqual('color' in res.body, false);
+    assert.deepStrictEqual(res.body, { ...validTask(), id: res.body.id, vehicleId: vehicle.id });
+    assert.deepStrictEqual(store.listTasks(other.id), []);
+    assert.strictEqual(store.getTask(vehicle.id, 'my-own-id'), null);
+  });
+
+  describe('400 { error } for invalid input, and nothing is stored', () => {
+    const cases = {
+      'missing title': { title: undefined },
+      'empty title': { title: '' },
+      'blank title': { title: '   ' },
+      'non-string title': { title: 5 },
+      'missing category': { category: undefined },
+      'unknown category': { category: 'wash' },
+      'non-string category': { category: 1 },
+      'unknown status': { status: 'finished' },
+      'null status': { status: null },
+      'unknown priority': { priority: 'urgent' },
+      'null priority': { priority: null },
+      'string estimatedCost': { estimatedCost: '80' },
+      'negative estimatedCost': { estimatedCost: -1 },
+      'null estimatedCost': { estimatedCost: null },
+      'string actualCost': { actualCost: '75' },
+      'negative actualCost': { actualCost: -0.01 },
+      'string mileageAtCompletion': { mileageAtCompletion: '121000' },
+      'negative mileageAtCompletion': { mileageAtCompletion: -1 },
+      'non-string completedAt': { completedAt: 20261201 },
+      'null completedAt': { completedAt: null },
+      'empty completedAt': { completedAt: '' },
+      'non-date completedAt': { completedAt: 'yesterday' },
+      'impossible date completedAt': { completedAt: '2026-02-30' },
+      'non-string notes': { notes: 123 },
+      'null notes': { notes: null },
+    };
+
+    for (const [label, overrides] of Object.entries(cases)) {
+      test(label, async () => {
+        const res = await request(app).post(tasksUrl()).send(validTask(overrides));
+
+        assertError(res, 400);
+        assert.deepStrictEqual(store.listTasks(vehicle.id), []);
+      });
+    }
+  });
+
+  test('accepts zero costs and zero mileageAtCompletion, and empty notes', async () => {
+    const res = await request(app)
+      .post(tasksUrl())
+      .send(validTask({ estimatedCost: 0, actualCost: 0, mileageAtCompletion: 0, notes: '' }));
+
+    assert.strictEqual(res.status, 201);
+  });
+
+  describe('completedAt', () => {
+    const accepted = [
+      '2026-12-01',
+      '2024-02-29', // leap day
+      '2026-12-01T10:30:00Z',
+      '2026-12-01T10:30:00.123Z',
+      '2026-12-01T10:30:00+02:00',
+      '2026-12-01T10:30:00-05:30',
+      '2026-12-01T10:30Z',
+      new Date('2026-12-01T10:30:00Z').toISOString(),
+    ];
+    for (const completedAt of accepted) {
+      test(`accepts ${completedAt} and stores it as given`, async () => {
+        const res = await request(app).post(tasksUrl()).send(validTask({ completedAt }));
+
+        assert.strictEqual(res.status, 201);
+        assert.strictEqual(res.body.completedAt, completedAt);
+      });
+    }
+
+    const rejected = [
+      '2026-02-30',
+      '2026-02-29', // 2026 is not a leap year
+      '2026-04-31',
+      '2026-13-01',
+      '2026-00-10',
+      '2026-12-00',
+      '2026-12-32',
+      '2026-02-30T10:00:00Z',
+      '2026-12-01T24:00:00Z',
+      '2026-12-01T10:60:00Z',
+      '2026-12-01T10:00:60Z',
+      '2026-12-01T10:00:00', // timestamp without timezone
+      '2026-12-01 10:00:00Z',
+      '2026-1-1',
+      '12/01/2026',
+      'Dec 1, 2026',
+      '2026-12-01T',
+      'not a date',
+      ' 2026-12-01',
+    ];
+    for (const completedAt of rejected) {
+      test(`rejects ${JSON.stringify(completedAt)}`, async () => {
+        const res = await request(app).post(tasksUrl()).send(validTask({ completedAt }));
+
+        assertError(res, 400);
+        assert.deepStrictEqual(store.listTasks(vehicle.id), []);
+      });
+    }
+  });
+
+  describe('bad request bodies', () => {
+    test('malformed JSON returns 400 { error }', async () => {
+      const res = await request(app)
+        .post(tasksUrl())
+        .set('Content-Type', 'application/json')
+        .send('{"title": ');
+
+      assertError(res, 400);
+      assert.deepStrictEqual(store.listTasks(vehicle.id), []);
+    });
+
+    test('missing body returns 400 { error }', async () => {
+      assertError(await request(app).post(tasksUrl()), 400);
+    });
+
+    for (const [label, body] of Object.entries({ array: '[]', string: '"x"', number: '42', null: 'null' })) {
+      test(`non-object body (${label}) returns 400 { error }`, async () => {
+        const res = await request(app)
+          .post(tasksUrl())
+          .set('Content-Type', 'application/json')
+          .send(body);
+
+        assertError(res, 400);
+        assert.deepStrictEqual(store.listTasks(vehicle.id), []);
+      });
+    }
+  });
+});
+
+describe('GET /vehicles/:id/tasks', () => {
+  test('returns 200 and [] when the vehicle has no tasks', async () => {
+    const res = await request(app).get(tasksUrl());
+
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(res.body, []);
+  });
+
+  test('returns only this vehicle\'s tasks', async () => {
+    const other = store.createVehicle(validVehicle({ name: 'Other' }));
+    const a = await createTask({ title: 'A' });
+    const b = await createTask({ title: 'B' });
+    await createTask({ title: 'C' }, other.id);
+
+    const res = await request(app).get(tasksUrl());
+
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(res.body, [a, b]);
+  });
+});
+
+describe('GET /vehicles/:id/tasks/:taskId', () => {
+  test('returns the task', async () => {
+    const t = await createTask();
+
+    const res = await request(app).get(taskUrl(t.id));
+
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(res.body, t);
+  });
+
+  test('404 { error } for an unknown task id', async () => {
+    assertError(await request(app).get(taskUrl('missing')), 404);
+  });
+});
+
+describe('PATCH /vehicles/:id/tasks/:taskId', () => {
+  test('updates only the sent fields and persists them', async () => {
+    const t = await createTask();
+
+    const res = await request(app)
+      .patch(taskUrl(t.id))
+      .send({ title: 'Renamed', actualCost: 90 });
+
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(res.body, { ...t, title: 'Renamed', actualCost: 90 });
+    assert.deepStrictEqual(store.getTask(vehicle.id, t.id), res.body);
+  });
+
+  test('does not reset status or priority to their defaults when they are not sent', async () => {
+    const t = await createTask({ status: 'in_progress', priority: 'high' });
+
+    const res = await request(app).patch(taskUrl(t.id)).send({ notes: 'updated' });
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.body.status, 'in_progress');
+    assert.strictEqual(res.body.priority, 'high');
+    assert.strictEqual(store.getTask(vehicle.id, t.id).status, 'in_progress');
+    assert.strictEqual(store.getTask(vehicle.id, t.id).priority, 'high');
+  });
+
+  test('validates only the fields that were sent (required fields are not demanded)', async () => {
+    const t = await createTask();
+
+    for (const patch of [{ notes: 'x' }, { status: 'done' }, { priority: 'low' }, { category: 'repair' }, {}]) {
+      const res = await request(app).patch(taskUrl(t.id)).send(patch);
+      assert.strictEqual(res.status, 200, JSON.stringify(patch));
+    }
+  });
+
+  test('an empty patch {} changes nothing and returns the task', async () => {
+    const t = await createTask();
+
+    const res = await request(app).patch(taskUrl(t.id)).send({});
+
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(res.body, t);
+  });
+
+  test('status can be set to any valid value, in any order', async () => {
+    const t = await createTask({ status: 'planned' });
+
+    for (const status of ['done', 'planned', 'in_progress', 'done', 'in_progress', 'planned']) {
+      const res = await request(app).patch(taskUrl(t.id)).send({ status });
+
+      assert.strictEqual(res.status, 200, status);
+      assert.strictEqual(res.body.status, status);
+      assert.strictEqual(store.getTask(vehicle.id, t.id).status, status);
+    }
+  });
+
+  test('status can be set to done without completedAt or mileageAtCompletion', async () => {
+    const t = await request(app)
+      .post(tasksUrl())
+      .send({ title: 'Swap tyres', category: 'maintenance' });
+
+    const res = await request(app).patch(taskUrl(t.body.id)).send({ status: 'done' });
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.body.status, 'done');
+    assert.strictEqual('completedAt' in res.body, false);
+    assert.strictEqual('mileageAtCompletion' in res.body, false);
+  });
+
+  test('a done task can still be edited', async () => {
+    const t = await createTask({ status: 'done' });
+
+    const res = await request(app).patch(taskUrl(t.id)).send({ title: 'Edited after done', priority: 'low' });
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.body.title, 'Edited after done');
+    assert.strictEqual(res.body.status, 'done');
+  });
+
+  test('completedAt and mileageAtCompletion can be set when marking done', async () => {
+    const t = await request(app)
+      .post(tasksUrl())
+      .send({ title: 'Swap tyres', category: 'maintenance' });
+
+    const res = await request(app).patch(taskUrl(t.body.id)).send({
+      status: 'done',
+      completedAt: '2026-12-01T10:30:00Z',
+      mileageAtCompletion: 121500,
+    });
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.body.completedAt, '2026-12-01T10:30:00Z');
+    assert.strictEqual(res.body.mileageAtCompletion, 121500);
+  });
+
+  describe('completedAt', () => {
+    for (const completedAt of ['2026-12-01', '2026-12-01T10:30:00.000Z']) {
+      test(`accepts ${completedAt}`, async () => {
+        const t = await createTask({ completedAt: undefined });
+
+        const res = await request(app).patch(taskUrl(t.id)).send({ completedAt });
+
+        assert.strictEqual(res.status, 200);
+        assert.strictEqual(res.body.completedAt, completedAt);
+      });
+    }
+
+    for (const completedAt of ['2026-02-30', '2026-13-01', 'yesterday', 20261201, null]) {
+      test(`rejects ${JSON.stringify(completedAt)} and changes nothing`, async () => {
+        const t = await createTask();
+
+        const res = await request(app).patch(taskUrl(t.id)).send({ completedAt });
+
+        assertError(res, 400);
+        assert.deepStrictEqual(store.getTask(vehicle.id, t.id), t);
+      });
+    }
+  });
+
+  describe('400 { error } for an invalid patch, and the task is unchanged', () => {
+    const cases = {
+      'empty title': { title: '' },
+      'non-string title': { title: 1 },
+      'unknown category': { category: 'wash' },
+      'unknown status': { status: 'finished' },
+      'null status': { status: null },
+      'unknown priority': { priority: 'urgent' },
+      'null priority': { priority: null },
+      'negative estimatedCost': { estimatedCost: -1 },
+      'string actualCost': { actualCost: '5' },
+      'negative mileageAtCompletion': { mileageAtCompletion: -1 },
+      'non-string notes': { notes: 5 },
+    };
+
+    for (const [label, patch] of Object.entries(cases)) {
+      test(label, async () => {
+        const t = await createTask();
+
+        const res = await request(app).patch(taskUrl(t.id)).send(patch);
+
+        assertError(res, 400);
+        assert.deepStrictEqual(store.getTask(vehicle.id, t.id), t);
+      });
+    }
+
+    test('a patch mixing valid and invalid fields applies none of them', async () => {
+      const t = await createTask();
+
+      const res = await request(app).patch(taskUrl(t.id)).send({ title: 'Renamed', status: 'bogus' });
+
+      assertError(res, 400);
+      assert.deepStrictEqual(store.getTask(vehicle.id, t.id), t);
+    });
+  });
+
+  test('ignores id, vehicleId and unknown fields in the body', async () => {
+    const other = store.createVehicle(validVehicle({ name: 'Other' }));
+    const t = await createTask();
+
+    const res = await request(app)
+      .patch(taskUrl(t.id))
+      .send({ id: 'hijacked', vehicleId: other.id, color: 'red', title: 'Renamed' });
+
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(res.body, { ...t, title: 'Renamed' });
+    assert.deepStrictEqual(store.getTask(vehicle.id, t.id), res.body);
+    assert.strictEqual(store.getTask(vehicle.id, 'hijacked'), null);
+    assert.deepStrictEqual(store.listTasks(other.id), []);
+  });
+
+  test('a body with only id/vehicleId/unknown fields is a no-op 200', async () => {
+    const other = store.createVehicle(validVehicle({ name: 'Other' }));
+    const t = await createTask();
+
+    const res = await request(app)
+      .patch(taskUrl(t.id))
+      .send({ id: 'hijacked', vehicleId: other.id, color: 'red' });
+
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(res.body, t);
+  });
+
+  test('404 { error } for an unknown task id', async () => {
+    assertError(await request(app).patch(taskUrl('missing')).send({ title: 'x' }), 404);
+  });
+
+  describe('bad request bodies change nothing', () => {
+    test('malformed JSON returns 400 { error }', async () => {
+      const t = await createTask();
+
+      const res = await request(app)
+        .patch(taskUrl(t.id))
+        .set('Content-Type', 'application/json')
+        .send('{"title": ');
+
+      assertError(res, 400);
+      assert.deepStrictEqual(store.getTask(vehicle.id, t.id), t);
+    });
+
+    test('missing body returns 400 { error }', async () => {
+      const t = await createTask();
+
+      assertError(await request(app).patch(taskUrl(t.id)), 400);
+      assert.deepStrictEqual(store.getTask(vehicle.id, t.id), t);
+    });
+
+    for (const [label, body] of Object.entries({ array: '[]', string: '"x"', number: '42', null: 'null' })) {
+      test(`non-object body (${label}) returns 400 { error }`, async () => {
+        const t = await createTask();
+
+        const res = await request(app)
+          .patch(taskUrl(t.id))
+          .set('Content-Type', 'application/json')
+          .send(body);
+
+        assertError(res, 400);
+        assert.deepStrictEqual(store.getTask(vehicle.id, t.id), t);
+      });
+    }
+  });
+});
+
+describe('DELETE /vehicles/:id/tasks/:taskId', () => {
+  test('returns 204 with no body and removes the task', async () => {
+    const t = await createTask();
+
+    const res = await request(app).delete(taskUrl(t.id));
+
+    assert.strictEqual(res.status, 204);
+    assert.deepStrictEqual(res.body, {});
+    assert.strictEqual(store.getTask(vehicle.id, t.id), null);
+    assert.strictEqual((await request(app).get(taskUrl(t.id))).status, 404);
+  });
+
+  test('only deletes the given task, and not the vehicle', async () => {
+    const a = await createTask({ title: 'A' });
+    const b = await createTask({ title: 'B' });
+
+    await request(app).delete(taskUrl(a.id));
+
+    assert.deepStrictEqual(store.listTasks(vehicle.id), [b]);
+    assert.deepStrictEqual(store.getVehicle(vehicle.id), vehicle);
+  });
+
+  test('404 { error } for an unknown task id, and again after deleting', async () => {
+    assertError(await request(app).delete(taskUrl('missing')), 404);
+
+    const t = await createTask();
+    await request(app).delete(taskUrl(t.id));
+    assertError(await request(app).delete(taskUrl(t.id)), 404);
+  });
+});
+
+describe('unknown vehicle returns 404 { error } on every task endpoint', () => {
+  const real = () => store.createTask(vehicle.id, { title: 'T', category: 'repair', status: 'planned', priority: 'low' });
+
+  test('POST', async () => {
+    assertError(await request(app).post(tasksUrl('missing')).send(validTask()), 404);
+  });
+
+  test('POST with an invalid body is still 404', async () => {
+    assertError(await request(app).post(tasksUrl('missing')).send({}), 404);
+  });
+
+  test('GET list', async () => {
+    assertError(await request(app).get(tasksUrl('missing')), 404);
+  });
+
+  test('GET one', async () => {
+    assertError(await request(app).get(taskUrl(real().id, 'missing')), 404);
+  });
+
+  test('PATCH', async () => {
+    assertError(await request(app).patch(taskUrl(real().id, 'missing')).send({ title: 'x' }), 404);
+  });
+
+  test('PATCH with an invalid body is still 404', async () => {
+    assertError(await request(app).patch(taskUrl(real().id, 'missing')).send({ status: 'bogus' }), 404);
+  });
+
+  test('DELETE', async () => {
+    assertError(await request(app).delete(taskUrl(real().id, 'missing')), 404);
+  });
+
+  test('a deleted vehicle\'s task endpoints return 404', async () => {
+    const t = real();
+    await request(app).delete(`/vehicles/${vehicle.id}`);
+
+    assertError(await request(app).get(tasksUrl()), 404);
+    assertError(await request(app).post(tasksUrl()).send(validTask()), 404);
+    assertError(await request(app).get(taskUrl(t.id)), 404);
+  });
+});
+
+describe('tasks are scoped to their own vehicle', () => {
+  let other;
+  let taskOfOther;
+  beforeEach(async () => {
+    other = store.createVehicle(validVehicle({ name: 'Other' }));
+    taskOfOther = await createTask({ title: 'Task of other' }, other.id);
+  });
+
+  test('GET through another vehicle\'s URL returns 404', async () => {
+    assertError(await request(app).get(taskUrl(taskOfOther.id, vehicle.id)), 404);
+  });
+
+  test('PATCH through another vehicle\'s URL returns 404 and changes nothing', async () => {
+    const res = await request(app).patch(taskUrl(taskOfOther.id, vehicle.id)).send({ title: 'Hijacked' });
+
+    assertError(res, 404);
+    assert.deepStrictEqual(store.getTask(other.id, taskOfOther.id), taskOfOther);
+    assert.deepStrictEqual(store.listTasks(vehicle.id), []);
+  });
+
+  test('PATCH through another vehicle\'s URL with an invalid body is still 404', async () => {
+    assertError(await request(app).patch(taskUrl(taskOfOther.id, vehicle.id)).send({ status: 'bogus' }), 404);
+  });
+
+  test('DELETE through another vehicle\'s URL returns 404 and deletes nothing', async () => {
+    assertError(await request(app).delete(taskUrl(taskOfOther.id, vehicle.id)), 404);
+    assert.deepStrictEqual(store.getTask(other.id, taskOfOther.id), taskOfOther);
+  });
+
+  test('the task is still reachable through its own vehicle', async () => {
+    const res = await request(app).get(taskUrl(taskOfOther.id, other.id));
+
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(res.body, taskOfOther);
+  });
+});
+
+describe('deleting a vehicle removes its tasks, not other vehicles\' tasks', () => {
+  test('cascade through the API', async () => {
+    const other = store.createVehicle(validVehicle({ name: 'Other' }));
+    await createTask({ title: 'Mine' });
+    const keep = await createTask({ title: 'Theirs' }, other.id);
+
+    assert.strictEqual((await request(app).delete(`/vehicles/${vehicle.id}`)).status, 204);
+
+    assert.deepStrictEqual((await request(app).get(tasksUrl(other.id))).body, [keep]);
+  });
+});

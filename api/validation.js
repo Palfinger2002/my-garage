@@ -42,4 +42,77 @@ function validateVehicle(body, { partial = false } = {}) {
   return { value };
 }
 
-module.exports = { validateVehicle };
+const TASK_CATEGORIES = ['repair', 'replace', 'upgrade', 'maintenance'];
+const TASK_STATUSES = ['planned', 'in_progress', 'done'];
+const TASK_PRIORITIES = ['low', 'medium', 'high'];
+
+const isCost = (v) => Number.isFinite(v) && v >= 0;
+
+// "YYYY-MM-DD" or a full ISO timestamp with a timezone ("...T10:30[:00[.123]]Z" / "+02:00").
+// Checked by hand so impossible dates like 2026-02-30 are rejected (Date.parse is too lenient).
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const ISO_TIMESTAMP = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))$/;
+
+function isRealDate(str) {
+  const m = ISO_DATE.exec(str);
+  if (!m) return false;
+  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
+}
+
+function isIsoDateOrTimestamp(v) {
+  if (typeof v !== 'string') return false;
+  if (ISO_DATE.test(v)) return isRealDate(v);
+  const m = ISO_TIMESTAMP.exec(v);
+  if (!m) return false;
+  const [, date, hour, minute, second = '0', offsetHour = '0', offsetMinute = '0'] = m;
+  return (
+    isRealDate(date) &&
+    Number(hour) <= 23 &&
+    Number(minute) <= 59 &&
+    Number(second) <= 59 &&
+    Number(offsetHour) <= 23 &&
+    Number(offsetMinute) <= 59
+  );
+}
+
+const taskRules = {
+  title: (v) => (isNonEmptyString(v) ? null : 'title must be a non-empty string'),
+  category: (v) => (TASK_CATEGORIES.includes(v) ? null : `category must be one of: ${TASK_CATEGORIES.join(', ')}`),
+  status: (v) => (TASK_STATUSES.includes(v) ? null : `status must be one of: ${TASK_STATUSES.join(', ')}`),
+  priority: (v) => (TASK_PRIORITIES.includes(v) ? null : `priority must be one of: ${TASK_PRIORITIES.join(', ')}`),
+  estimatedCost: (v) => (isCost(v) ? null : 'estimatedCost must be a number >= 0'),
+  actualCost: (v) => (isCost(v) ? null : 'actualCost must be a number >= 0'),
+  completedAt: (v) =>
+    isIsoDateOrTimestamp(v) ? null : 'completedAt must be an ISO date (YYYY-MM-DD) or timestamp',
+  mileageAtCompletion: (v) => (isCost(v) ? null : 'mileageAtCompletion must be a number >= 0'),
+  notes: (v) => (typeof v === 'string' ? null : 'notes must be a string'),
+};
+
+const TASK_REQUIRED = ['title', 'category'];
+
+// Same contract as validateVehicle. On create, status defaults to planned and priority to medium.
+// id and vehicleId are never taken from the body.
+function validateTask(body, { partial = false } = {}) {
+  if (!isPlainObject(body)) return { error: 'Request body must be a JSON object' };
+
+  const value = {};
+  for (const field of Object.keys(taskRules)) {
+    if (body[field] === undefined) {
+      if (!partial && TASK_REQUIRED.includes(field)) return { error: `${field} is required` };
+      continue;
+    }
+    const error = taskRules[field](body[field]);
+    if (error) return { error };
+    value[field] = body[field];
+  }
+
+  if (!partial) {
+    value.status ??= 'planned';
+    value.priority ??= 'medium';
+  }
+  return { value };
+}
+
+module.exports = { validateVehicle, validateTask };

@@ -1,12 +1,14 @@
 const express = require('express');
 const { createStore } = require('./db/store');
 const { vehiclesRouter } = require('./routes/vehicles');
+const { tasksRouter } = require('./routes/tasks');
 
 function createApp(store = createStore()) {
   const app = express();
   app.use(express.json());
 
   app.use('/vehicles', vehiclesRouter(store));
+  app.use('/vehicles/:vehicleId/tasks', tasksRouter(store));
 
   app.use((req, res) => {
     res.status(404).json({ error: 'Not found' });
