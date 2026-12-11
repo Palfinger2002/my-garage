@@ -5,7 +5,7 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 
 ## Structure
 
-- `api/` — Express REST API, in-memory store first (db/store.js), tests with node:test + supertest
+- `api/` — Express REST API, in-memory store first (api/db/store.js), tests with node:test + supertest
 - `web/` — Next.js frontend (added later, not in v1)
 
 ## Domain
@@ -19,7 +19,7 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 
 ## Rules
 
-- All data access goes through db/store.js
+- All data access goes through api/db/store.js
 - Every endpoint: validate input (400 with { error }), 404 for unknown ids
 - Write tests first; `npm test` must be green before committing
 - One logical change per commit; never commit to main, work on a branch

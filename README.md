@@ -1,3 +1,98 @@
 # My Garage
 
 Personal app to track repairs, replacements and upgrades for my car, scooter and motorcycle.
+
+Each vehicle has tasks (repair, replace, upgrade, maintenance). A task marked `done` is the service history; there is no separate history entity.
+
+Right now there is only the REST API in `api/`. The web frontend comes later.
+
+> **Data is kept in memory and is lost when the server restarts.**
+
+## Getting started
+
+Requires Node.js 20 or newer.
+
+```sh
+cd api
+npm install
+npm run dev     # start the API with auto-reload on http://localhost:3000
+npm start       # start without auto-reload
+npm test        # run the tests
+```
+
+Set `PORT` to use a different port, e.g. `PORT=4000 npm start`.
+
+## Endpoints
+
+| Method | Path | Description | Success |
+| --- | --- | --- | --- |
+| POST | `/vehicles` | Create a vehicle | 201 + vehicle |
+| GET | `/vehicles` | List vehicles | 200 + array |
+| GET | `/vehicles/:id` | Get a vehicle | 200 + vehicle |
+| PATCH | `/vehicles/:id` | Update the fields you send | 200 + vehicle |
+| DELETE | `/vehicles/:id` | Delete a vehicle and all its tasks | 204 |
+| POST | `/vehicles/:id/tasks` | Create a task for a vehicle | 201 + task |
+| GET | `/vehicles/:id/tasks` | List a vehicle's tasks | 200 + array |
+| GET | `/vehicles/:id/tasks/:taskId` | Get a task | 200 + task |
+| PATCH | `/vehicles/:id/tasks/:taskId` | Update the fields you send | 200 + task |
+| DELETE | `/vehicles/:id/tasks/:taskId` | Delete a task | 204 |
+
+Errors are always JSON `{ "error": "message" }`:
+
+- **400**: invalid input, including malformed JSON and a missing or non-object body.
+- **404**: unknown vehicle or task, or an unknown route. A task is only reachable through its own vehicle's URL. For task routes the vehicle is checked first, then the task, then the body.
+
+Request bodies are JSON. On POST and PATCH, `id`, `vehicleId` and unknown fields are ignored. PATCH validates only the fields you send and leaves the others untouched (defaults are applied on create only).
+
+## Fields
+
+### Vehicle
+
+| Field | Required | Rules | Default |
+| --- | --- | --- | --- |
+| `id` | server-set | UUID | |
+| `type` | yes | `car`, `scooter` or `motorcycle` | |
+| `name` | yes | non-empty string | |
+| `make` | yes | non-empty string | |
+| `model` | yes | non-empty string | |
+| `year` | no | integer from 1900 to next year | not set |
+| `mileage` | no | number >= 0 | `0` |
+
+### Task
+
+| Field | Required | Rules | Default |
+| --- | --- | --- | --- |
+| `id` | server-set | UUID | |
+| `vehicleId` | server-set | taken from the URL | |
+| `title` | yes | non-empty string | |
+| `category` | yes | `repair`, `replace`, `upgrade` or `maintenance` | |
+| `status` | no | `planned`, `in_progress` or `done` | `planned` |
+| `priority` | no | `low`, `medium` or `high` | `medium` |
+| `estimatedCost` | no | number >= 0 | not set |
+| `actualCost` | no | number >= 0 | not set |
+| `completedAt` | no | ISO date `YYYY-MM-DD` or ISO timestamp with timezone, e.g. `2026-12-01T10:30:00Z`; impossible dates like `2026-02-30` are rejected | not set |
+| `mileageAtCompletion` | no | number >= 0 | not set |
+| `notes` | no | string (may be empty) | not set |
+
+`status` is a plain field: any valid value can be set at any time. Marking a task `done` does not require, or fill in, `completedAt` or `mileageAtCompletion`; send them yourself if you want them recorded.
+
+## Example
+
+```sh
+# start the API first: cd api && npm run dev
+
+# create a vehicle (copy the "id" from the response)
+curl -X POST http://localhost:3000/vehicles \
+  -H 'Content-Type: application/json' \
+  -d '{"type":"car","name":"Daily","make":"Toyota","model":"Corolla","year":2015,"mileage":120000}'
+
+# create a task for it (replace VEHICLE_ID)
+curl -X POST http://localhost:3000/vehicles/VEHICLE_ID/tasks \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Change oil","category":"maintenance","priority":"high","estimatedCost":80}'
+
+# mark it done (replace TASK_ID)
+curl -X PATCH http://localhost:3000/vehicles/VEHICLE_ID/tasks/TASK_ID \
+  -H 'Content-Type: application/json' \
+  -d '{"status":"done","completedAt":"2026-12-01","mileageAtCompletion":120500,"actualCost":75}'
+```

@@ -1,0 +1,118 @@
+const VEHICLE_TYPES = ['car', 'scooter', 'motorcycle'];
+
+const isNonEmptyString = (v) => typeof v === 'string' && v.trim().length > 0;
+
+// Each rule returns an error message, or null when the value is fine.
+const vehicleRules = {
+  type: (v) => (VEHICLE_TYPES.includes(v) ? null : `type must be one of: ${VEHICLE_TYPES.join(', ')}`),
+  name: (v) => (isNonEmptyString(v) ? null : 'name must be a non-empty string'),
+  make: (v) => (isNonEmptyString(v) ? null : 'make must be a non-empty string'),
+  model: (v) => (isNonEmptyString(v) ? null : 'model must be a non-empty string'),
+  year: (v) => {
+    const max = new Date().getFullYear() + 1;
+    return Number.isInteger(v) && v >= 1900 && v <= max
+      ? null
+      : `year must be an integer between 1900 and ${max}`;
+  },
+  mileage: (v) => (Number.isFinite(v) && v >= 0 ? null : 'mileage must be a number >= 0'),
+};
+
+const VEHICLE_REQUIRED = ['type', 'name', 'make', 'model'];
+
+const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+// Validates a vehicle body. Returns { value } with only the known fields, or { error }.
+//   partial: false (POST)  -> required fields must be present, mileage defaults to 0
+//   partial: true  (PATCH) -> only the fields that were sent are validated, no defaults
+function validateVehicle(body, { partial = false } = {}) {
+  if (!isPlainObject(body)) return { error: 'Request body must be a JSON object' };
+
+  const value = {};
+  for (const field of Object.keys(vehicleRules)) {
+    if (body[field] === undefined) {
+      if (!partial && VEHICLE_REQUIRED.includes(field)) return { error: `${field} is required` };
+      continue;
+    }
+    const error = vehicleRules[field](body[field]);
+    if (error) return { error };
+    value[field] = body[field];
+  }
+
+  if (!partial && value.mileage === undefined) value.mileage = 0;
+  return { value };
+}
+
+const TASK_CATEGORIES = ['repair', 'replace', 'upgrade', 'maintenance'];
+const TASK_STATUSES = ['planned', 'in_progress', 'done'];
+const TASK_PRIORITIES = ['low', 'medium', 'high'];
+
+const isCost = (v) => Number.isFinite(v) && v >= 0;
+
+// "YYYY-MM-DD" or a full ISO timestamp with a timezone ("...T10:30[:00[.123]]Z" / "+02:00").
+// Checked by hand so impossible dates like 2026-02-30 are rejected (Date.parse is too lenient).
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const ISO_TIMESTAMP = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))$/;
+
+function isRealDate(str) {
+  const m = ISO_DATE.exec(str);
+  if (!m) return false;
+  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
+}
+
+function isIsoDateOrTimestamp(v) {
+  if (typeof v !== 'string') return false;
+  if (ISO_DATE.test(v)) return isRealDate(v);
+  const m = ISO_TIMESTAMP.exec(v);
+  if (!m) return false;
+  const [, date, hour, minute, second = '0', offsetHour = '0', offsetMinute = '0'] = m;
+  return (
+    isRealDate(date) &&
+    Number(hour) <= 23 &&
+    Number(minute) <= 59 &&
+    Number(second) <= 59 &&
+    Number(offsetHour) <= 23 &&
+    Number(offsetMinute) <= 59
+  );
+}
+
+const taskRules = {
+  title: (v) => (isNonEmptyString(v) ? null : 'title must be a non-empty string'),
+  category: (v) => (TASK_CATEGORIES.includes(v) ? null : `category must be one of: ${TASK_CATEGORIES.join(', ')}`),
+  status: (v) => (TASK_STATUSES.includes(v) ? null : `status must be one of: ${TASK_STATUSES.join(', ')}`),
+  priority: (v) => (TASK_PRIORITIES.includes(v) ? null : `priority must be one of: ${TASK_PRIORITIES.join(', ')}`),
+  estimatedCost: (v) => (isCost(v) ? null : 'estimatedCost must be a number >= 0'),
+  actualCost: (v) => (isCost(v) ? null : 'actualCost must be a number >= 0'),
+  completedAt: (v) =>
+    isIsoDateOrTimestamp(v) ? null : 'completedAt must be an ISO date (YYYY-MM-DD) or timestamp',
+  mileageAtCompletion: (v) => (isCost(v) ? null : 'mileageAtCompletion must be a number >= 0'),
+  notes: (v) => (typeof v === 'string' ? null : 'notes must be a string'),
+};
+
+const TASK_REQUIRED = ['title', 'category'];
+
+// Same contract as validateVehicle. On create, status defaults to planned and priority to medium.
+// id and vehicleId are never taken from the body.
+function validateTask(body, { partial = false } = {}) {
+  if (!isPlainObject(body)) return { error: 'Request body must be a JSON object' };
+
+  const value = {};
+  for (const field of Object.keys(taskRules)) {
+    if (body[field] === undefined) {
+      if (!partial && TASK_REQUIRED.includes(field)) return { error: `${field} is required` };
+      continue;
+    }
+    const error = taskRules[field](body[field]);
+    if (error) return { error };
+    value[field] = body[field];
+  }
+
+  if (!partial) {
+    value.status ??= 'planned';
+    value.priority ??= 'medium';
+  }
+  return { value };
+}
+
+module.exports = { validateVehicle, validateTask };
