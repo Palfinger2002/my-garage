@@ -310,6 +310,82 @@ describe('PATCH /vehicles/:id', () => {
     });
   });
 
+  describe('mileage can not decrease', () => {
+    test('a lower mileage returns 400 { error } and the vehicle is unchanged', async () => {
+      const v = await createVehicle({ mileage: 120000 });
+
+      const res = await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 119999 });
+
+      assertError(res, 400);
+      assert.deepStrictEqual(store.getVehicle(v.id), v);
+    });
+
+    test('mileage 0 on a vehicle with mileage is rejected', async () => {
+      const v = await createVehicle({ mileage: 120000 });
+
+      assertError(await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 0 }), 400);
+      assert.strictEqual(store.getVehicle(v.id).mileage, 120000);
+    });
+
+    test('the same mileage is allowed', async () => {
+      const v = await createVehicle({ mileage: 120000 });
+
+      const res = await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 120000 });
+
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.body.mileage, 120000);
+    });
+
+    test('a higher mileage is allowed, and can be raised again', async () => {
+      const v = await createVehicle({ mileage: 120000 });
+
+      assert.strictEqual((await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 120001 })).status, 200);
+      const res = await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 130000 });
+
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(store.getVehicle(v.id).mileage, 130000);
+    });
+
+    test('a lower mileage is rejected against the current value, not the original one', async () => {
+      const v = await createVehicle({ mileage: 100 });
+      await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 200 });
+
+      assertError(await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 150 }), 400);
+      assert.strictEqual(store.getVehicle(v.id).mileage, 200);
+    });
+
+    test('a patch with a lower mileage and other valid fields applies none of them', async () => {
+      const v = await createVehicle({ mileage: 120000 });
+
+      const res = await request(app).patch(`/vehicles/${v.id}`).send({ name: 'Renamed', mileage: 1000 });
+
+      assertError(res, 400);
+      assert.deepStrictEqual(store.getVehicle(v.id), v);
+    });
+
+    test('patching other fields without mileage still works', async () => {
+      const v = await createVehicle({ mileage: 120000 });
+
+      const res = await request(app).patch(`/vehicles/${v.id}`).send({ name: 'Renamed' });
+
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.body.mileage, 120000);
+    });
+
+    test('an unknown vehicle is 404 before the mileage rule is looked at', async () => {
+      assertError(await request(app).patch('/vehicles/missing').send({ mileage: 0 }), 404);
+    });
+
+    test('another vehicle\'s mileage is not compared', async () => {
+      await createVehicle({ name: 'High', mileage: 500000 });
+      const low = await createVehicle({ name: 'Low', mileage: 100 });
+
+      const res = await request(app).patch(`/vehicles/${low.id}`).send({ mileage: 200 });
+
+      assert.strictEqual(res.status, 200);
+    });
+  });
+
   test('ignores id and unknown fields in the body', async () => {
     const v = await createVehicle();
 

@@ -39,7 +39,7 @@ Set `PORT` to use a different port, e.g. `PORT=4000 npm start`.
 
 Errors are always JSON `{ "error": "message" }`:
 
-- **400**: invalid input, including malformed JSON and a missing or non-object body.
+- **400**: invalid input, including malformed JSON and a missing or non-object body. Also a vehicle PATCH with a `mileage` lower than the vehicle's current one; nothing in the patch is applied.
 - **404**: unknown vehicle or task, or an unknown route. A task is only reachable through its own vehicle's URL. For task routes the vehicle is checked first, then the task, then the body.
 
 Request bodies are JSON. On POST and PATCH, `id`, `vehicleId` and unknown fields are ignored. PATCH validates only the fields you send and leaves the others untouched (defaults are applied on create only).
@@ -56,7 +56,7 @@ Request bodies are JSON. On POST and PATCH, `id`, `vehicleId` and unknown fields
 | `make` | yes | non-empty string | |
 | `model` | yes | non-empty string | |
 | `year` | no | integer from 1900 to next year | not set |
-| `mileage` | no | number >= 0 | `0` |
+| `mileage` | no | number >= 0; a PATCH can't set it below the current value (400), the same value is fine | `0` |
 
 ### Task
 

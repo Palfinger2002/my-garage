@@ -21,11 +21,13 @@ function vehiclesRouter(store) {
   });
 
   router.patch('/:id', (req, res) => {
-    if (!store.getVehicle(req.params.id)) {
-      return res.status(404).json({ error: 'Vehicle not found' });
-    }
+    const vehicle = store.getVehicle(req.params.id);
+    if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
     const { value, error } = validateVehicle(req.body, { partial: true });
     if (error) return res.status(400).json({ error });
+    if (value.mileage !== undefined && value.mileage < vehicle.mileage) {
+      return res.status(400).json({ error: `mileage can not decrease (current: ${vehicle.mileage})` });
+    }
     res.json(store.updateVehicle(req.params.id, value));
   });
 
