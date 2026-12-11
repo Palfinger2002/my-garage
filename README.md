@@ -39,7 +39,7 @@ Set `PORT` to use a different port, e.g. `PORT=4000 npm start`.
 
 Errors are always JSON `{ "error": "message" }`:
 
-- **400**: invalid input, including malformed JSON and a missing or non-object body. Also a vehicle PATCH with a `mileage` lower than the vehicle's current one; nothing in the patch is applied.
+- **400**: invalid input, including malformed JSON and a missing or non-object body. Also a vehicle PATCH with a `mileage` lower than the vehicle's current one; nothing in the patch is applied. Also a task that would be `done` without `completedAt` or `mileageAtCompletion`.
 - **404**: unknown vehicle or task, or an unknown route. A task is only reachable through its own vehicle's URL. For task routes the vehicle is checked first, then the task, then the body.
 
 Request bodies are JSON. On POST and PATCH, `id`, `vehicleId` and unknown fields are ignored. PATCH validates only the fields you send and leaves the others untouched (defaults are applied on create only).
@@ -70,11 +70,11 @@ Request bodies are JSON. On POST and PATCH, `id`, `vehicleId` and unknown fields
 | `priority` | no | `low`, `medium` or `high` | `medium` |
 | `estimatedCost` | no | number >= 0 | not set |
 | `actualCost` | no | number >= 0 | not set |
-| `completedAt` | no | ISO date `YYYY-MM-DD` or ISO timestamp with timezone, e.g. `2026-12-01T10:30:00Z`; impossible dates like `2026-02-30` are rejected | not set |
-| `mileageAtCompletion` | no | number >= 0 | not set |
+| `completedAt` | only when `status` is `done` | ISO date `YYYY-MM-DD` or ISO timestamp with timezone, e.g. `2026-12-01T10:30:00Z`; impossible dates like `2026-02-30` are rejected | not set |
+| `mileageAtCompletion` | only when `status` is `done` | number >= 0 (`0` counts as given) | not set |
 | `notes` | no | string (may be empty) | not set |
 
-`status` is a plain field: any valid value can be set at any time. Marking a task `done` does not require, or fill in, `completedAt` or `mileageAtCompletion`; send them yourself if you want them recorded.
+Any valid `status` can be set at any time (no transition rules). A task with status `done` is the service history, so it must have both `completedAt` and `mileageAtCompletion`, on POST and on PATCH. On PATCH the fields already stored on the task count, so `{"status":"done"}` alone works if the task already has both. If either is missing after the change the request fails with 400 and nothing is saved. The server never fills them in.
 
 ## Example
 
