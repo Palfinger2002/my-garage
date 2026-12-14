@@ -13,6 +13,8 @@ const { createStore } = require('../db/store');
 //   getTask(vehicleId, taskId)                -> task | null
 //   updateTask(vehicleId, taskId, patch)      -> task | null
 //   deleteTask(vehicleId, taskId)             -> true | false
+// Invariant: saving a task with status 'done' (createTask / updateTask) raises its vehicle's mileage
+// to the task's mileageAtCompletion when that is higher. It never lowers it.
 
 const vehicleData = (overrides = {}) => ({
   type: 'car',
@@ -265,6 +267,119 @@ describe('deleting a vehicle', () => {
     assert.strictEqual(store.getTask(a.id, taskOfA.id), null);
     assert.deepStrictEqual(store.getVehicle(b.id), b);
     assert.deepStrictEqual(store.listTasks(b.id), [taskOfB]);
+  });
+});
+
+describe('saving a done task raises the vehicle mileage', () => {
+  let vehicle;
+  beforeEach(() => {
+    vehicle = store.createVehicle(vehicleData({ mileage: 120000 }));
+  });
+  const mileageOf = (v = vehicle) => store.getVehicle(v.id).mileage;
+  const done = (mileageAtCompletion, extra = {}) =>
+    taskData({ status: 'done', completedAt: '2026-12-01', mileageAtCompletion, ...extra });
+
+  test('createTask raises it when the task mileage is higher', () => {
+    store.createTask(vehicle.id, done(125000));
+    assert.strictEqual(mileageOf(), 125000);
+  });
+
+  test('createTask leaves it alone when the task mileage is equal or lower', () => {
+    store.createTask(vehicle.id, done(120000));
+    store.createTask(vehicle.id, done(90000));
+    assert.strictEqual(mileageOf(), 120000);
+  });
+
+  test('createTask with planned or in_progress status never changes it', () => {
+    store.createTask(vehicle.id, taskData({ status: 'planned', mileageAtCompletion: 999999 }));
+    store.createTask(vehicle.id, taskData({ status: 'in_progress', mileageAtCompletion: 999999 }));
+    assert.strictEqual(mileageOf(), 120000);
+  });
+
+  test('updateTask raises it when a task becomes done', () => {
+    const t = store.createTask(vehicle.id, taskData({ mileageAtCompletion: 130000, completedAt: '2026-12-01' }));
+    assert.strictEqual(mileageOf(), 120000);
+
+    store.updateTask(vehicle.id, t.id, { status: 'done' });
+
+    assert.strictEqual(mileageOf(), 130000);
+  });
+
+  test('updateTask raises it when a done task gets a higher mileageAtCompletion', () => {
+    const t = store.createTask(vehicle.id, done(125000));
+
+    store.updateTask(vehicle.id, t.id, { mileageAtCompletion: 140000 });
+
+    assert.strictEqual(mileageOf(), 140000);
+  });
+
+  test('updateTask does not lower it when a done task gets a lower mileageAtCompletion', () => {
+    const t = store.createTask(vehicle.id, done(125000));
+
+    store.updateTask(vehicle.id, t.id, { mileageAtCompletion: 100 });
+
+    assert.strictEqual(mileageOf(), 125000);
+  });
+
+  test('updateTask on a task that is not done never changes it', () => {
+    const t = store.createTask(vehicle.id, taskData({ status: 'in_progress' }));
+
+    store.updateTask(vehicle.id, t.id, { mileageAtCompletion: 999999 });
+
+    assert.strictEqual(mileageOf(), 120000);
+  });
+
+  test('moving a task away from done, or deleting it, does not lower it', () => {
+    const t = store.createTask(vehicle.id, done(125000));
+
+    store.updateTask(vehicle.id, t.id, { status: 'planned' });
+    assert.strictEqual(mileageOf(), 125000);
+
+    store.deleteTask(vehicle.id, t.id);
+    assert.strictEqual(mileageOf(), 125000);
+  });
+
+  test('with several done tasks the highest wins', () => {
+    store.createTask(vehicle.id, done(130000));
+    store.createTask(vehicle.id, done(125000));
+    store.createTask(vehicle.id, done(150000));
+    assert.strictEqual(mileageOf(), 150000);
+  });
+
+  test('other vehicles are untouched', () => {
+    const other = store.createVehicle(vehicleData({ name: 'Other', mileage: 5 }));
+
+    store.createTask(vehicle.id, done(125000));
+
+    assert.strictEqual(mileageOf(other), 5);
+  });
+
+  test('a done task without a numeric mileageAtCompletion never writes NaN or undefined', () => {
+    store.createTask(vehicle.id, taskData({ status: 'done' }));
+    store.createTask(vehicle.id, taskData({ status: 'done', mileageAtCompletion: 'lots' }));
+    store.createTask(vehicle.id, taskData({ status: 'done', mileageAtCompletion: NaN }));
+    assert.strictEqual(mileageOf(), 120000);
+  });
+
+  test('a vehicle without a mileage gets the task mileage', () => {
+    const v = store.createVehicle(vehicleData({ mileage: undefined }));
+    store.createTask(v.id, done(500));
+    assert.strictEqual(mileageOf(v), 500);
+  });
+
+  test('updateTask through the wrong vehicle returns null and raises nothing', () => {
+    const other = store.createVehicle(vehicleData({ name: 'Other', mileage: 5 }));
+    const t = store.createTask(vehicle.id, taskData({ mileageAtCompletion: 130000, completedAt: '2026-12-01' }));
+
+    assert.strictEqual(store.updateTask(other.id, t.id, { status: 'done' }), null);
+
+    assert.strictEqual(mileageOf(), 120000);
+    assert.strictEqual(mileageOf(other), 5);
+  });
+
+  test('createTask for an unknown vehicle returns null and raises nothing', () => {
+    assert.strictEqual(store.createTask('missing', done(999999)), null);
+    assert.strictEqual(mileageOf(), 120000);
   });
 });
 

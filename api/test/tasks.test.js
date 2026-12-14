@@ -791,3 +791,118 @@ describe('deleting a vehicle removes its tasks, not other vehicles\' tasks', () 
     assert.deepStrictEqual((await request(app).get(tasksUrl(other.id))).body, [keep]);
   });
 });
+
+describe('saving a task as done raises the vehicle mileage', () => {
+  let car;
+  beforeEach(() => {
+    car = store.createVehicle(validVehicle({ mileage: 120000 }));
+  });
+  const post = (overrides) => request(app).post(tasksUrl(car.id)).send(validTask(overrides));
+  const patch = (taskId, body) => request(app).patch(taskUrl(taskId, car.id)).send(body);
+  const mileage = async () => (await request(app).get(`/vehicles/${car.id}`)).body.mileage;
+
+  test('POST done above the vehicle mileage raises it (seen via GET /vehicles/:id)', async () => {
+    const res = await post({ status: 'done', mileageAtCompletion: 125000 });
+
+    assert.strictEqual(res.status, 201);
+    assert.strictEqual(res.body.mileageAtCompletion, 125000);
+    assert.strictEqual(await mileage(), 125000);
+  });
+
+  test('POST done at an equal or lower mileage is allowed and changes nothing', async () => {
+    assert.strictEqual((await post({ status: 'done', mileageAtCompletion: 120000 })).status, 201);
+    const low = await post({ status: 'done', mileageAtCompletion: 90000 });
+
+    assert.strictEqual(low.status, 201);
+    assert.strictEqual(low.body.mileageAtCompletion, 90000);
+    assert.strictEqual(await mileage(), 120000);
+  });
+
+  test('POST done with mileageAtCompletion 0 is allowed and changes nothing', async () => {
+    assert.strictEqual((await post({ status: 'done', mileageAtCompletion: 0 })).status, 201);
+    assert.strictEqual(await mileage(), 120000);
+  });
+
+  test('PATCH to done above the vehicle mileage raises it', async () => {
+    const t = (await post({ status: 'planned', mileageAtCompletion: 130000 })).body;
+    assert.strictEqual(await mileage(), 120000);
+
+    const res = await patch(t.id, { status: 'done' });
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(await mileage(), 130000);
+  });
+
+  test('PATCH to done below the vehicle mileage changes nothing', async () => {
+    const t = (await post({ status: 'in_progress', mileageAtCompletion: 50000 })).body;
+
+    assert.strictEqual((await patch(t.id, { status: 'done' })).status, 200);
+    assert.strictEqual(await mileage(), 120000);
+  });
+
+  test('PATCH raising the mileageAtCompletion of a done task raises the vehicle', async () => {
+    const t = (await post({ status: 'done', mileageAtCompletion: 121000 })).body;
+
+    await patch(t.id, { mileageAtCompletion: 160000 });
+
+    assert.strictEqual(await mileage(), 160000);
+  });
+
+  test('planned and in_progress tasks never change the vehicle mileage', async () => {
+    await post({ status: 'planned', mileageAtCompletion: 999999 });
+    const t = (await post({ status: 'in_progress', mileageAtCompletion: 999999 })).body;
+    await patch(t.id, { mileageAtCompletion: 888888 });
+
+    assert.strictEqual(await mileage(), 120000);
+  });
+
+  test('with several done tasks the highest wins', async () => {
+    await post({ status: 'done', mileageAtCompletion: 130000 });
+    await post({ status: 'done', mileageAtCompletion: 125000 });
+    await post({ status: 'done', mileageAtCompletion: 140000 });
+
+    assert.strictEqual(await mileage(), 140000);
+  });
+
+  test('another vehicle is untouched', async () => {
+    const other = store.createVehicle(validVehicle({ name: 'Other', mileage: 7 }));
+
+    await post({ status: 'done', mileageAtCompletion: 125000 });
+
+    assert.strictEqual(store.getVehicle(other.id).mileage, 7);
+  });
+
+  test('a rejected done task (400) does not raise the vehicle mileage', async () => {
+    const res = await request(app)
+      .post(tasksUrl(car.id))
+      .send({ title: 'x', category: 'repair', status: 'done', mileageAtCompletion: 999999 });
+
+    assertError(res, 400);
+    assert.strictEqual(await mileage(), 120000);
+  });
+
+  test('editing a done task without touching its mileage changes nothing', async () => {
+    const t = (await post({ status: 'done', mileageAtCompletion: 125000 })).body;
+
+    await patch(t.id, { title: 'Renamed' });
+
+    assert.strictEqual(await mileage(), 125000);
+  });
+
+  test('moving a task back from done, or deleting it, does not lower the vehicle mileage', async () => {
+    const t = (await post({ status: 'done', mileageAtCompletion: 125000 })).body;
+
+    await patch(t.id, { status: 'planned' });
+    assert.strictEqual(await mileage(), 125000);
+
+    await request(app).delete(taskUrl(t.id, car.id));
+    assert.strictEqual(await mileage(), 125000);
+  });
+
+  test('the raised mileage is then the floor for a vehicle PATCH', async () => {
+    await post({ status: 'done', mileageAtCompletion: 125000 });
+
+    assertError(await request(app).patch(`/vehicles/${car.id}`).send({ mileage: 120000 }), 400);
+    assert.strictEqual((await request(app).patch(`/vehicles/${car.id}`).send({ mileage: 125000 })).status, 200);
+  });
+});

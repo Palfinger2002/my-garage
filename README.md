@@ -76,6 +76,8 @@ Request bodies are JSON. On POST and PATCH, `id`, `vehicleId` and unknown fields
 
 Any valid `status` can be set at any time (no transition rules). A task with status `done` is the service history, so it must have both `completedAt` and `mileageAtCompletion`, on POST and on PATCH. On PATCH the fields already stored on the task count, so `{"status":"done"}` alone works if the task already has both. If either is missing after the change the request fails with 400 and nothing is saved. The server never fills them in.
 
+**Mileage follows done tasks.** Whenever a task is saved with status `done` (created, or updated so that it is `done`) and its `mileageAtCompletion` is above the vehicle's `mileage`, the vehicle's `mileage` is raised to that value. A lower value is allowed (past records) and leaves the vehicle alone. `planned` and `in_progress` tasks never change it, and moving a task back from `done` or deleting it never lowers it.
+
 ## Example
 
 ```sh
@@ -96,3 +98,7 @@ curl -X PATCH http://localhost:3000/vehicles/VEHICLE_ID/tasks/TASK_ID \
   -H 'Content-Type: application/json' \
   -d '{"status":"done","completedAt":"2026-12-01","mileageAtCompletion":120500,"actualCost":75}'
 ```
+
+## Known limitations
+
+- A mistyped `mileageAtCompletion` on a done task (say `1200000` instead of `120000`) raises the vehicle's mileage. Because a vehicle's mileage can't be lowered, it can't be corrected afterwards: fixing or deleting the task does not bring it back down. We'll revisit this when data is persisted.
