@@ -11,6 +11,17 @@ function createStore() {
     return task && task.vehicleId === vehicleId ? task : null;
   }
 
+  // A done task is service history. If it was done at a higher mileage than the vehicle shows, the
+  // vehicle has been driven that far, so raise it. Never lowers (past records are allowed), and never
+  // writes a non-number. Done here, not in the routes, so a task and its vehicle can't get out of step.
+  function raiseVehicleMileage(task) {
+    if (task.status !== 'done') return;
+    const { mileageAtCompletion } = task;
+    if (typeof mileageAtCompletion !== 'number' || !Number.isFinite(mileageAtCompletion)) return;
+    const vehicle = vehicles.get(task.vehicleId);
+    if (vehicle && !(vehicle.mileage >= mileageAtCompletion)) vehicle.mileage = mileageAtCompletion;
+  }
+
   return {
     createVehicle(data) {
       const vehicle = { ...data, id: randomUUID() };
@@ -46,6 +57,7 @@ function createStore() {
       if (!vehicles.has(vehicleId)) return null;
       const task = { ...data, id: randomUUID(), vehicleId };
       tasks.set(task.id, task);
+      raiseVehicleMileage(task);
       return copy(task);
     },
 
@@ -63,6 +75,7 @@ function createStore() {
       const task = findTask(vehicleId, taskId);
       if (!task) return null;
       Object.assign(task, patch, { id: taskId, vehicleId });
+      raiseVehicleMileage(task);
       return copy(task);
     },
 

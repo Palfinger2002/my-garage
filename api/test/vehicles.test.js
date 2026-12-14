@@ -310,6 +310,82 @@ describe('PATCH /vehicles/:id', () => {
     });
   });
 
+  describe('mileage can not decrease', () => {
+    test('a lower mileage returns 400 { error } and the vehicle is unchanged', async () => {
+      const v = await createVehicle({ mileage: 120000 });
+
+      const res = await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 119999 });
+
+      assertError(res, 400);
+      assert.deepStrictEqual(store.getVehicle(v.id), v);
+    });
+
+    test('mileage 0 on a vehicle with mileage is rejected', async () => {
+      const v = await createVehicle({ mileage: 120000 });
+
+      assertError(await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 0 }), 400);
+      assert.strictEqual(store.getVehicle(v.id).mileage, 120000);
+    });
+
+    test('the same mileage is allowed', async () => {
+      const v = await createVehicle({ mileage: 120000 });
+
+      const res = await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 120000 });
+
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.body.mileage, 120000);
+    });
+
+    test('a higher mileage is allowed, and can be raised again', async () => {
+      const v = await createVehicle({ mileage: 120000 });
+
+      assert.strictEqual((await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 120001 })).status, 200);
+      const res = await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 130000 });
+
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(store.getVehicle(v.id).mileage, 130000);
+    });
+
+    test('a lower mileage is rejected against the current value, not the original one', async () => {
+      const v = await createVehicle({ mileage: 100 });
+      await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 200 });
+
+      assertError(await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 150 }), 400);
+      assert.strictEqual(store.getVehicle(v.id).mileage, 200);
+    });
+
+    test('a patch with a lower mileage and other valid fields applies none of them', async () => {
+      const v = await createVehicle({ mileage: 120000 });
+
+      const res = await request(app).patch(`/vehicles/${v.id}`).send({ name: 'Renamed', mileage: 1000 });
+
+      assertError(res, 400);
+      assert.deepStrictEqual(store.getVehicle(v.id), v);
+    });
+
+    test('patching other fields without mileage still works', async () => {
+      const v = await createVehicle({ mileage: 120000 });
+
+      const res = await request(app).patch(`/vehicles/${v.id}`).send({ name: 'Renamed' });
+
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.body.mileage, 120000);
+    });
+
+    test('an unknown vehicle is 404 before the mileage rule is looked at', async () => {
+      assertError(await request(app).patch('/vehicles/missing').send({ mileage: 0 }), 404);
+    });
+
+    test('another vehicle\'s mileage is not compared', async () => {
+      await createVehicle({ name: 'High', mileage: 500000 });
+      const low = await createVehicle({ name: 'Low', mileage: 100 });
+
+      const res = await request(app).patch(`/vehicles/${low.id}`).send({ mileage: 200 });
+
+      assert.strictEqual(res.status, 200);
+    });
+  });
+
   test('ignores id and unknown fields in the body', async () => {
     const v = await createVehicle();
 
@@ -407,5 +483,123 @@ describe('DELETE /vehicles/:id', () => {
     const v = await createVehicle();
     await request(app).delete(`/vehicles/${v.id}`);
     assertError(await request(app).delete(`/vehicles/${v.id}`), 404);
+  });
+});
+
+describe('GET /vehicles/:id/summary', () => {
+  let car;
+  beforeEach(async () => {
+    car = await createVehicle();
+  });
+
+  const addTask = async (overrides = {}, vehicleId = car.id) => {
+    const res = await request(app)
+      .post(`/vehicles/${vehicleId}/tasks`)
+      .send({ title: 'T', category: 'repair', ...overrides });
+    assert.strictEqual(res.status, 201);
+    return res.body;
+  };
+  const addDone = (overrides) =>
+    addTask({ status: 'done', completedAt: '2026-12-01', mileageAtCompletion: 1000, ...overrides });
+  const assertSummary = async (expected, vehicleId = car.id) => {
+    const res = await request(app).get(`/vehicles/${vehicleId}/summary`);
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(res.body, expected);
+  };
+
+  test('a vehicle with no tasks -> { spent: 0, planned: 0 }', async () => {
+    await assertSummary({ spent: 0, planned: 0 });
+  });
+
+  test('spent is the sum of actualCost of done tasks', async () => {
+    await addDone({ actualCost: 75.5 });
+    await addDone({ actualCost: 24.5 });
+
+    await assertSummary({ spent: 100, planned: 0 });
+  });
+
+  test('planned is the sum of estimatedCost of planned and in_progress tasks', async () => {
+    await addTask({ status: 'planned', estimatedCost: 80 });
+    await addTask({ status: 'in_progress', estimatedCost: 20 });
+
+    await assertSummary({ spent: 0, planned: 100 });
+  });
+
+  test('missing costs count as 0', async () => {
+    await addDone();
+    await addDone({ actualCost: 10 });
+    await addTask();
+    await addTask({ estimatedCost: 30 });
+
+    await assertSummary({ spent: 10, planned: 30 });
+  });
+
+  test('estimatedCost of done tasks and actualCost of other tasks are ignored', async () => {
+    await addDone({ estimatedCost: 500, actualCost: 1 });
+    await addTask({ status: 'planned', estimatedCost: 2, actualCost: 500 });
+    await addTask({ status: 'in_progress', estimatedCost: 3, actualCost: 500 });
+
+    await assertSummary({ spent: 1, planned: 5 });
+  });
+
+  test('rounds spent to 2 decimals: 0.1 + 0.2 is 0.3', async () => {
+    await addDone({ actualCost: 0.1 });
+    await addDone({ actualCost: 0.2 });
+
+    await assertSummary({ spent: 0.3, planned: 0 });
+  });
+
+  test('rounds planned to 2 decimals: 0.1 + 0.2 is 0.3', async () => {
+    await addTask({ estimatedCost: 0.1 });
+    await addTask({ estimatedCost: 0.2 });
+
+    await assertSummary({ spent: 0, planned: 0.3 });
+  });
+
+  test('rounds the total, not each cost', async () => {
+    await addTask({ estimatedCost: 0.004 });
+    await addTask({ estimatedCost: 0.004 });
+
+    await assertSummary({ spent: 0, planned: 0.01 });
+  });
+
+  test('a task moves from planned to spent when it is marked done', async () => {
+    const task = await addTask({ estimatedCost: 80, actualCost: 75 });
+    await assertSummary({ spent: 0, planned: 80 });
+
+    const res = await request(app)
+      .patch(`/vehicles/${car.id}/tasks/${task.id}`)
+      .send({ status: 'done', completedAt: '2026-12-01', mileageAtCompletion: 1000 });
+    assert.strictEqual(res.status, 200);
+
+    await assertSummary({ spent: 75, planned: 0 });
+  });
+
+  test('a deleted task no longer counts', async () => {
+    const task = await addTask({ estimatedCost: 80 });
+
+    await request(app).delete(`/vehicles/${car.id}/tasks/${task.id}`);
+
+    await assertSummary({ spent: 0, planned: 0 });
+  });
+
+  test('only the vehicle\'s own tasks count', async () => {
+    const other = await createVehicle({ name: 'Other' });
+    await addTask({ estimatedCost: 10 });
+    await addTask({ estimatedCost: 999 }, other.id);
+    await addDone({ actualCost: 5 });
+
+    await assertSummary({ spent: 5, planned: 10 });
+    await assertSummary({ spent: 0, planned: 999 }, other.id);
+  });
+
+  test('404 { error } for an unknown vehicle', async () => {
+    assertError(await request(app).get('/vehicles/missing/summary'), 404);
+  });
+
+  test('404 { error } for a deleted vehicle', async () => {
+    await request(app).delete(`/vehicles/${car.id}`);
+
+    assertError(await request(app).get(`/vehicles/${car.id}/summary`), 404);
   });
 });

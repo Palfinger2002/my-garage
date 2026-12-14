@@ -1,5 +1,5 @@
 const express = require('express');
-const { validateTask } = require('../validation');
+const { validateTask, checkDoneTask } = require('../validation');
 
 // Mounted at /vehicles/:vehicleId/tasks. An unknown vehicle is always a 404, checked before the body.
 function tasksRouter(store) {
@@ -15,6 +15,8 @@ function tasksRouter(store) {
   router.post('/', (req, res) => {
     const { value, error } = validateTask(req.body);
     if (error) return res.status(400).json({ error });
+    const doneError = checkDoneTask(value);
+    if (doneError) return res.status(400).json({ error: doneError });
     res.status(201).json(store.createTask(req.params.vehicleId, value));
   });
 
@@ -30,9 +32,12 @@ function tasksRouter(store) {
 
   router.patch('/:taskId', (req, res) => {
     const { vehicleId, taskId } = req.params;
-    if (!store.getTask(vehicleId, taskId)) return res.status(404).json({ error: 'Task not found' });
+    const task = store.getTask(vehicleId, taskId);
+    if (!task) return res.status(404).json({ error: 'Task not found' });
     const { value, error } = validateTask(req.body, { partial: true });
     if (error) return res.status(400).json({ error });
+    const doneError = checkDoneTask({ ...task, ...value });
+    if (doneError) return res.status(400).json({ error: doneError });
     res.json(store.updateTask(vehicleId, taskId, value));
   });
 

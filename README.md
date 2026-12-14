@@ -31,15 +31,18 @@ Set `PORT` to use a different port, e.g. `PORT=4000 npm start`.
 | GET | `/vehicles/:id` | Get a vehicle | 200 + vehicle |
 | PATCH | `/vehicles/:id` | Update the fields you send | 200 + vehicle |
 | DELETE | `/vehicles/:id` | Delete a vehicle and all its tasks | 204 |
+| GET | `/vehicles/:id/summary` | Money spent and planned for a vehicle | 200 + `{ spent, planned }` |
 | POST | `/vehicles/:id/tasks` | Create a task for a vehicle | 201 + task |
 | GET | `/vehicles/:id/tasks` | List a vehicle's tasks | 200 + array |
 | GET | `/vehicles/:id/tasks/:taskId` | Get a task | 200 + task |
 | PATCH | `/vehicles/:id/tasks/:taskId` | Update the fields you send | 200 + task |
 | DELETE | `/vehicles/:id/tasks/:taskId` | Delete a task | 204 |
 
+In the summary, `spent` is the sum of `actualCost` of the vehicle's `done` tasks, and `planned` is the sum of `estimatedCost` of its tasks that are not done (`planned` and `in_progress`). A missing cost counts as 0. Both totals are rounded to 2 decimal places (costs of 0.1 and 0.2 give 0.3).
+
 Errors are always JSON `{ "error": "message" }`:
 
-- **400**: invalid input, including malformed JSON and a missing or non-object body.
+- **400**: invalid input, including malformed JSON and a missing or non-object body. Also a vehicle PATCH with a `mileage` lower than the vehicle's current one; nothing in the patch is applied. Also a task that would be `done` without `completedAt` or `mileageAtCompletion`.
 - **404**: unknown vehicle or task, or an unknown route. A task is only reachable through its own vehicle's URL. For task routes the vehicle is checked first, then the task, then the body.
 
 Request bodies are JSON. On POST and PATCH, `id`, `vehicleId` and unknown fields are ignored. PATCH validates only the fields you send and leaves the others untouched (defaults are applied on create only).
@@ -56,7 +59,7 @@ Request bodies are JSON. On POST and PATCH, `id`, `vehicleId` and unknown fields
 | `make` | yes | non-empty string | |
 | `model` | yes | non-empty string | |
 | `year` | no | integer from 1900 to next year | not set |
-| `mileage` | no | number >= 0 | `0` |
+| `mileage` | no | number >= 0; a PATCH can't set it below the current value (400), the same value is fine | `0` |
 
 ### Task
 
@@ -70,11 +73,13 @@ Request bodies are JSON. On POST and PATCH, `id`, `vehicleId` and unknown fields
 | `priority` | no | `low`, `medium` or `high` | `medium` |
 | `estimatedCost` | no | number >= 0 | not set |
 | `actualCost` | no | number >= 0 | not set |
-| `completedAt` | no | ISO date `YYYY-MM-DD` or ISO timestamp with timezone, e.g. `2026-12-01T10:30:00Z`; impossible dates like `2026-02-30` are rejected | not set |
-| `mileageAtCompletion` | no | number >= 0 | not set |
+| `completedAt` | only when `status` is `done` | ISO date `YYYY-MM-DD` or ISO timestamp with timezone, e.g. `2026-12-01T10:30:00Z`; impossible dates like `2026-02-30` are rejected | not set |
+| `mileageAtCompletion` | only when `status` is `done` | number >= 0 (`0` counts as given) | not set |
 | `notes` | no | string (may be empty) | not set |
 
-`status` is a plain field: any valid value can be set at any time. Marking a task `done` does not require, or fill in, `completedAt` or `mileageAtCompletion`; send them yourself if you want them recorded.
+Any valid `status` can be set at any time (no transition rules). A task with status `done` is the service history, so it must have both `completedAt` and `mileageAtCompletion`, on POST and on PATCH. On PATCH the fields already stored on the task count, so `{"status":"done"}` alone works if the task already has both. If either is missing after the change the request fails with 400 and nothing is saved. The server never fills them in.
+
+**Mileage follows done tasks.** Whenever a task is saved with status `done` (created, or updated so that it is `done`) and its `mileageAtCompletion` is above the vehicle's `mileage`, the vehicle's `mileage` is raised to that value. A lower value is allowed (past records) and leaves the vehicle alone. `planned` and `in_progress` tasks never change it, and moving a task back from `done` or deleting it never lowers it.
 
 ## Example
 
@@ -96,3 +101,7 @@ curl -X PATCH http://localhost:3000/vehicles/VEHICLE_ID/tasks/TASK_ID \
   -H 'Content-Type: application/json' \
   -d '{"status":"done","completedAt":"2026-12-01","mileageAtCompletion":120500,"actualCost":75}'
 ```
+
+## Known limitations
+
+- A mistyped `mileageAtCompletion` on a done task (say `1200000` instead of `120000`) raises the vehicle's mileage. Because a vehicle's mileage can't be lowered, it can't be corrected afterwards: fixing or deleting the task does not bring it back down. We'll revisit this when data is persisted.

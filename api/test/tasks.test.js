@@ -87,15 +87,76 @@ describe('POST /vehicles/:id/tasks', () => {
     }
   });
 
-  test('can be created as done without completedAt or mileageAtCompletion', async () => {
+  test('rejects done without completedAt or mileageAtCompletion, and stores nothing', async () => {
     const res = await request(app)
       .post(tasksUrl())
       .send({ title: 'Swap tyres', category: 'maintenance', status: 'done' });
 
-    assert.strictEqual(res.status, 201);
-    assert.strictEqual(res.body.status, 'done');
-    assert.strictEqual('completedAt' in res.body, false);
-    assert.strictEqual('mileageAtCompletion' in res.body, false);
+    assertError(res, 400);
+    assert.deepStrictEqual(store.listTasks(vehicle.id), []);
+  });
+
+  describe('a done task needs completedAt and mileageAtCompletion', () => {
+    const bare = { title: 'Swap tyres', category: 'maintenance', status: 'done' };
+
+    test('missing only completedAt -> 400 naming the field, nothing stored', async () => {
+      const res = await request(app).post(tasksUrl()).send({ ...bare, mileageAtCompletion: 121000 });
+
+      assertError(res, 400);
+      assert.match(res.body.error, /completedAt/);
+      assert.deepStrictEqual(store.listTasks(vehicle.id), []);
+    });
+
+    test('missing only mileageAtCompletion -> 400 naming the field, nothing stored', async () => {
+      const res = await request(app).post(tasksUrl()).send({ ...bare, completedAt: '2026-12-01' });
+
+      assertError(res, 400);
+      assert.match(res.body.error, /mileageAtCompletion/);
+      assert.deepStrictEqual(store.listTasks(vehicle.id), []);
+    });
+
+    test('missing both -> 400, nothing stored', async () => {
+      const res = await request(app).post(tasksUrl()).send(bare);
+
+      assertError(res, 400);
+      assert.deepStrictEqual(store.listTasks(vehicle.id), []);
+    });
+
+    test('both present -> 201, stored exactly as sent (the server fills nothing in)', async () => {
+      const body = { ...bare, completedAt: '2026-12-01', mileageAtCompletion: 121000 };
+
+      const res = await request(app).post(tasksUrl()).send(body);
+
+      assert.strictEqual(res.status, 201);
+      assert.deepStrictEqual(res.body, { ...body, id: res.body.id, vehicleId: vehicle.id, priority: 'medium' });
+    });
+
+    test('mileageAtCompletion 0 counts as present', async () => {
+      const res = await request(app)
+        .post(tasksUrl())
+        .send({ ...bare, completedAt: '2026-12-01', mileageAtCompletion: 0 });
+
+      assert.strictEqual(res.status, 201);
+      assert.strictEqual(res.body.mileageAtCompletion, 0);
+    });
+
+    test('planned and in_progress tasks do not need either field', async () => {
+      for (const status of ['planned', 'in_progress']) {
+        const res = await request(app).post(tasksUrl()).send({ ...bare, status });
+
+        assert.strictEqual(res.status, 201, status);
+        assert.strictEqual('completedAt' in res.body, false);
+        assert.strictEqual('mileageAtCompletion' in res.body, false);
+      }
+    });
+
+    test('a rejected task leaves the vehicle mileage alone', async () => {
+      const before = store.getVehicle(vehicle.id);
+
+      await request(app).post(tasksUrl()).send({ ...bare, mileageAtCompletion: 999999 });
+
+      assert.deepStrictEqual(store.getVehicle(vehicle.id), before);
+    });
   });
 
   test('ignores id, vehicleId and unknown fields in the body', async () => {
@@ -332,17 +393,129 @@ describe('PATCH /vehicles/:id/tasks/:taskId', () => {
     }
   });
 
-  test('status can be set to done without completedAt or mileageAtCompletion', async () => {
+  test('status can not be set to done without completedAt or mileageAtCompletion, and the task is unchanged', async () => {
     const t = await request(app)
       .post(tasksUrl())
       .send({ title: 'Swap tyres', category: 'maintenance' });
 
     const res = await request(app).patch(taskUrl(t.body.id)).send({ status: 'done' });
 
-    assert.strictEqual(res.status, 200);
-    assert.strictEqual(res.body.status, 'done');
-    assert.strictEqual('completedAt' in res.body, false);
-    assert.strictEqual('mileageAtCompletion' in res.body, false);
+    assertError(res, 400);
+    assert.deepStrictEqual(store.getTask(vehicle.id, t.body.id), t.body);
+  });
+
+  describe('a done task needs completedAt and mileageAtCompletion', () => {
+    const bareTask = async (overrides = {}) => {
+      const res = await request(app)
+        .post(tasksUrl())
+        .send({ title: 'Swap tyres', category: 'maintenance', ...overrides });
+      assert.strictEqual(res.status, 201);
+      return res.body;
+    };
+
+    test('patch with only completedAt -> 400 naming mileageAtCompletion, task unchanged', async () => {
+      const t = await bareTask();
+
+      const res = await request(app).patch(taskUrl(t.id)).send({ status: 'done', completedAt: '2026-12-01' });
+
+      assertError(res, 400);
+      assert.match(res.body.error, /mileageAtCompletion/);
+      assert.deepStrictEqual(store.getTask(vehicle.id, t.id), t);
+    });
+
+    test('patch with only mileageAtCompletion -> 400 naming completedAt, task unchanged', async () => {
+      const t = await bareTask();
+
+      const res = await request(app).patch(taskUrl(t.id)).send({ status: 'done', mileageAtCompletion: 121000 });
+
+      assertError(res, 400);
+      assert.match(res.body.error, /completedAt/);
+      assert.deepStrictEqual(store.getTask(vehicle.id, t.id), t);
+    });
+
+    test('patch with both -> 200, stored exactly as sent', async () => {
+      const t = await bareTask();
+
+      const res = await request(app)
+        .patch(taskUrl(t.id))
+        .send({ status: 'done', completedAt: '2026-12-01', mileageAtCompletion: 0 });
+
+      assert.strictEqual(res.status, 200);
+      assert.deepStrictEqual(res.body, { ...t, status: 'done', completedAt: '2026-12-01', mileageAtCompletion: 0 });
+    });
+
+    test('fields already on the task count: {status:"done"} alone is enough', async () => {
+      const t = await createTask({ status: 'planned' });
+
+      const res = await request(app).patch(taskUrl(t.id)).send({ status: 'done' });
+
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.body.status, 'done');
+      assert.strictEqual(res.body.completedAt, t.completedAt);
+      assert.strictEqual(res.body.mileageAtCompletion, t.mileageAtCompletion);
+    });
+
+    test('a task that already has one field only needs the other', async () => {
+      const t = await bareTask({ completedAt: '2026-12-01' });
+
+      const res = await request(app).patch(taskUrl(t.id)).send({ status: 'done', mileageAtCompletion: 5 });
+
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.body.completedAt, '2026-12-01');
+      assert.strictEqual(res.body.mileageAtCompletion, 5);
+    });
+
+    test('a bare done-less task can still get completedAt alone (it is not done)', async () => {
+      const t = await bareTask();
+
+      const res = await request(app).patch(taskUrl(t.id)).send({ completedAt: '2026-12-01' });
+
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.body.completedAt, '2026-12-01');
+    });
+
+    test('a bare in_progress task can be edited without either field', async () => {
+      const t = await bareTask({ status: 'in_progress' });
+
+      const res = await request(app).patch(taskUrl(t.id)).send({ title: 'Renamed' });
+
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.body.title, 'Renamed');
+    });
+
+    test('editing other fields of a done task keeps its completedAt and needs nothing extra', async () => {
+      const t = await createTask({ status: 'done' });
+
+      const res = await request(app).patch(taskUrl(t.id)).send({ notes: 'still fine' });
+
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.body.status, 'done');
+      assert.strictEqual(res.body.completedAt, t.completedAt);
+    });
+
+    test('a rejected patch leaves the vehicle mileage alone', async () => {
+      const t = await bareTask();
+      const before = store.getVehicle(vehicle.id);
+
+      await request(app).patch(taskUrl(t.id)).send({ status: 'done', mileageAtCompletion: 999999 });
+
+      assert.deepStrictEqual(store.getVehicle(vehicle.id), before);
+    });
+
+    test('404 for an unknown task comes before the done rule', async () => {
+      assertError(await request(app).patch(taskUrl('missing')).send({ status: 'done' }), 404);
+    });
+
+    test('a field error is reported as such, even when marking done', async () => {
+      const t = await bareTask();
+
+      const res = await request(app)
+        .patch(taskUrl(t.id))
+        .send({ status: 'done', completedAt: 'yesterday', mileageAtCompletion: 1 });
+
+      assertError(res, 400);
+      assert.match(res.body.error, /completedAt must be an ISO date/);
+    });
   });
 
   test('a done task can still be edited', async () => {
@@ -616,5 +789,120 @@ describe('deleting a vehicle removes its tasks, not other vehicles\' tasks', () 
     assert.strictEqual((await request(app).delete(`/vehicles/${vehicle.id}`)).status, 204);
 
     assert.deepStrictEqual((await request(app).get(tasksUrl(other.id))).body, [keep]);
+  });
+});
+
+describe('saving a task as done raises the vehicle mileage', () => {
+  let car;
+  beforeEach(() => {
+    car = store.createVehicle(validVehicle({ mileage: 120000 }));
+  });
+  const post = (overrides) => request(app).post(tasksUrl(car.id)).send(validTask(overrides));
+  const patch = (taskId, body) => request(app).patch(taskUrl(taskId, car.id)).send(body);
+  const mileage = async () => (await request(app).get(`/vehicles/${car.id}`)).body.mileage;
+
+  test('POST done above the vehicle mileage raises it (seen via GET /vehicles/:id)', async () => {
+    const res = await post({ status: 'done', mileageAtCompletion: 125000 });
+
+    assert.strictEqual(res.status, 201);
+    assert.strictEqual(res.body.mileageAtCompletion, 125000);
+    assert.strictEqual(await mileage(), 125000);
+  });
+
+  test('POST done at an equal or lower mileage is allowed and changes nothing', async () => {
+    assert.strictEqual((await post({ status: 'done', mileageAtCompletion: 120000 })).status, 201);
+    const low = await post({ status: 'done', mileageAtCompletion: 90000 });
+
+    assert.strictEqual(low.status, 201);
+    assert.strictEqual(low.body.mileageAtCompletion, 90000);
+    assert.strictEqual(await mileage(), 120000);
+  });
+
+  test('POST done with mileageAtCompletion 0 is allowed and changes nothing', async () => {
+    assert.strictEqual((await post({ status: 'done', mileageAtCompletion: 0 })).status, 201);
+    assert.strictEqual(await mileage(), 120000);
+  });
+
+  test('PATCH to done above the vehicle mileage raises it', async () => {
+    const t = (await post({ status: 'planned', mileageAtCompletion: 130000 })).body;
+    assert.strictEqual(await mileage(), 120000);
+
+    const res = await patch(t.id, { status: 'done' });
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(await mileage(), 130000);
+  });
+
+  test('PATCH to done below the vehicle mileage changes nothing', async () => {
+    const t = (await post({ status: 'in_progress', mileageAtCompletion: 50000 })).body;
+
+    assert.strictEqual((await patch(t.id, { status: 'done' })).status, 200);
+    assert.strictEqual(await mileage(), 120000);
+  });
+
+  test('PATCH raising the mileageAtCompletion of a done task raises the vehicle', async () => {
+    const t = (await post({ status: 'done', mileageAtCompletion: 121000 })).body;
+
+    await patch(t.id, { mileageAtCompletion: 160000 });
+
+    assert.strictEqual(await mileage(), 160000);
+  });
+
+  test('planned and in_progress tasks never change the vehicle mileage', async () => {
+    await post({ status: 'planned', mileageAtCompletion: 999999 });
+    const t = (await post({ status: 'in_progress', mileageAtCompletion: 999999 })).body;
+    await patch(t.id, { mileageAtCompletion: 888888 });
+
+    assert.strictEqual(await mileage(), 120000);
+  });
+
+  test('with several done tasks the highest wins', async () => {
+    await post({ status: 'done', mileageAtCompletion: 130000 });
+    await post({ status: 'done', mileageAtCompletion: 125000 });
+    await post({ status: 'done', mileageAtCompletion: 140000 });
+
+    assert.strictEqual(await mileage(), 140000);
+  });
+
+  test('another vehicle is untouched', async () => {
+    const other = store.createVehicle(validVehicle({ name: 'Other', mileage: 7 }));
+
+    await post({ status: 'done', mileageAtCompletion: 125000 });
+
+    assert.strictEqual(store.getVehicle(other.id).mileage, 7);
+  });
+
+  test('a rejected done task (400) does not raise the vehicle mileage', async () => {
+    const res = await request(app)
+      .post(tasksUrl(car.id))
+      .send({ title: 'x', category: 'repair', status: 'done', mileageAtCompletion: 999999 });
+
+    assertError(res, 400);
+    assert.strictEqual(await mileage(), 120000);
+  });
+
+  test('editing a done task without touching its mileage changes nothing', async () => {
+    const t = (await post({ status: 'done', mileageAtCompletion: 125000 })).body;
+
+    await patch(t.id, { title: 'Renamed' });
+
+    assert.strictEqual(await mileage(), 125000);
+  });
+
+  test('moving a task back from done, or deleting it, does not lower the vehicle mileage', async () => {
+    const t = (await post({ status: 'done', mileageAtCompletion: 125000 })).body;
+
+    await patch(t.id, { status: 'planned' });
+    assert.strictEqual(await mileage(), 125000);
+
+    await request(app).delete(taskUrl(t.id, car.id));
+    assert.strictEqual(await mileage(), 125000);
+  });
+
+  test('the raised mileage is then the floor for a vehicle PATCH', async () => {
+    await post({ status: 'done', mileageAtCompletion: 125000 });
+
+    assertError(await request(app).patch(`/vehicles/${car.id}`).send({ mileage: 120000 }), 400);
+    assert.strictEqual((await request(app).patch(`/vehicles/${car.id}`).send({ mileage: 125000 })).status, 200);
   });
 });

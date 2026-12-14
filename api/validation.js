@@ -115,4 +115,15 @@ function validateTask(body, { partial = false } = {}) {
   return { value };
 }
 
-module.exports = { validateVehicle, validateTask };
+// A done task is the service history, so it must say when and at what mileage. Takes the whole task
+// as it will be saved (on PATCH: existing task + patch). Returns an error message or null.
+// Checks "is it there" (=== undefined), not truthiness, so mileageAtCompletion 0 is fine.
+function checkDoneTask(task) {
+  if (task.status !== 'done') return null;
+  for (const field of ['completedAt', 'mileageAtCompletion']) {
+    if (task[field] === undefined) return `${field} is required when status is done`;
+  }
+  return null;
+}
+
+module.exports = { validateVehicle, validateTask, checkDoneTask };
