@@ -31,11 +31,14 @@ Set `PORT` to use a different port, e.g. `PORT=4000 npm start`.
 | GET | `/vehicles/:id` | Get a vehicle | 200 + vehicle |
 | PATCH | `/vehicles/:id` | Update the fields you send | 200 + vehicle |
 | DELETE | `/vehicles/:id` | Delete a vehicle and all its tasks | 204 |
+| GET | `/vehicles/:id/summary` | Money spent and planned for a vehicle | 200 + `{ spent, planned }` |
 | POST | `/vehicles/:id/tasks` | Create a task for a vehicle | 201 + task |
 | GET | `/vehicles/:id/tasks` | List a vehicle's tasks | 200 + array |
 | GET | `/vehicles/:id/tasks/:taskId` | Get a task | 200 + task |
 | PATCH | `/vehicles/:id/tasks/:taskId` | Update the fields you send | 200 + task |
 | DELETE | `/vehicles/:id/tasks/:taskId` | Delete a task | 204 |
+
+In the summary, `spent` is the sum of `actualCost` of the vehicle's `done` tasks, and `planned` is the sum of `estimatedCost` of its tasks that are not done (`planned` and `in_progress`). A missing cost counts as 0. Both totals are rounded to 2 decimal places (costs of 0.1 and 0.2 give 0.3).
 
 Errors are always JSON `{ "error": "message" }`:
 

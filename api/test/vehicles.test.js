@@ -485,3 +485,121 @@ describe('DELETE /vehicles/:id', () => {
     assertError(await request(app).delete(`/vehicles/${v.id}`), 404);
   });
 });
+
+describe('GET /vehicles/:id/summary', () => {
+  let car;
+  beforeEach(async () => {
+    car = await createVehicle();
+  });
+
+  const addTask = async (overrides = {}, vehicleId = car.id) => {
+    const res = await request(app)
+      .post(`/vehicles/${vehicleId}/tasks`)
+      .send({ title: 'T', category: 'repair', ...overrides });
+    assert.strictEqual(res.status, 201);
+    return res.body;
+  };
+  const addDone = (overrides) =>
+    addTask({ status: 'done', completedAt: '2026-12-01', mileageAtCompletion: 1000, ...overrides });
+  const assertSummary = async (expected, vehicleId = car.id) => {
+    const res = await request(app).get(`/vehicles/${vehicleId}/summary`);
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(res.body, expected);
+  };
+
+  test('a vehicle with no tasks -> { spent: 0, planned: 0 }', async () => {
+    await assertSummary({ spent: 0, planned: 0 });
+  });
+
+  test('spent is the sum of actualCost of done tasks', async () => {
+    await addDone({ actualCost: 75.5 });
+    await addDone({ actualCost: 24.5 });
+
+    await assertSummary({ spent: 100, planned: 0 });
+  });
+
+  test('planned is the sum of estimatedCost of planned and in_progress tasks', async () => {
+    await addTask({ status: 'planned', estimatedCost: 80 });
+    await addTask({ status: 'in_progress', estimatedCost: 20 });
+
+    await assertSummary({ spent: 0, planned: 100 });
+  });
+
+  test('missing costs count as 0', async () => {
+    await addDone();
+    await addDone({ actualCost: 10 });
+    await addTask();
+    await addTask({ estimatedCost: 30 });
+
+    await assertSummary({ spent: 10, planned: 30 });
+  });
+
+  test('estimatedCost of done tasks and actualCost of other tasks are ignored', async () => {
+    await addDone({ estimatedCost: 500, actualCost: 1 });
+    await addTask({ status: 'planned', estimatedCost: 2, actualCost: 500 });
+    await addTask({ status: 'in_progress', estimatedCost: 3, actualCost: 500 });
+
+    await assertSummary({ spent: 1, planned: 5 });
+  });
+
+  test('rounds spent to 2 decimals: 0.1 + 0.2 is 0.3', async () => {
+    await addDone({ actualCost: 0.1 });
+    await addDone({ actualCost: 0.2 });
+
+    await assertSummary({ spent: 0.3, planned: 0 });
+  });
+
+  test('rounds planned to 2 decimals: 0.1 + 0.2 is 0.3', async () => {
+    await addTask({ estimatedCost: 0.1 });
+    await addTask({ estimatedCost: 0.2 });
+
+    await assertSummary({ spent: 0, planned: 0.3 });
+  });
+
+  test('rounds the total, not each cost', async () => {
+    await addTask({ estimatedCost: 0.004 });
+    await addTask({ estimatedCost: 0.004 });
+
+    await assertSummary({ spent: 0, planned: 0.01 });
+  });
+
+  test('a task moves from planned to spent when it is marked done', async () => {
+    const task = await addTask({ estimatedCost: 80, actualCost: 75 });
+    await assertSummary({ spent: 0, planned: 80 });
+
+    const res = await request(app)
+      .patch(`/vehicles/${car.id}/tasks/${task.id}`)
+      .send({ status: 'done', completedAt: '2026-12-01', mileageAtCompletion: 1000 });
+    assert.strictEqual(res.status, 200);
+
+    await assertSummary({ spent: 75, planned: 0 });
+  });
+
+  test('a deleted task no longer counts', async () => {
+    const task = await addTask({ estimatedCost: 80 });
+
+    await request(app).delete(`/vehicles/${car.id}/tasks/${task.id}`);
+
+    await assertSummary({ spent: 0, planned: 0 });
+  });
+
+  test('only the vehicle\'s own tasks count', async () => {
+    const other = await createVehicle({ name: 'Other' });
+    await addTask({ estimatedCost: 10 });
+    await addTask({ estimatedCost: 999 }, other.id);
+    await addDone({ actualCost: 5 });
+
+    await assertSummary({ spent: 5, planned: 10 });
+    await assertSummary({ spent: 0, planned: 999 }, other.id);
+  });
+
+  test('404 { error } for an unknown vehicle', async () => {
+    assertError(await request(app).get('/vehicles/missing/summary'), 404);
+  });
+
+  test('404 { error } for a deleted vehicle', async () => {
+    await request(app).delete(`/vehicles/${car.id}`);
+
+    assertError(await request(app).get(`/vehicles/${car.id}/summary`), 404);
+  });
+});

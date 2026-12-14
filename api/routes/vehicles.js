@@ -1,6 +1,11 @@
 const express = require('express');
 const { validateVehicle } = require('../validation');
 
+// Money totals are rounded to 2 decimals, so 0.1 + 0.2 reports 0.3. Only the total is rounded.
+// A task without that cost counts as 0.
+const sumCost = (tasks, field) =>
+  Math.round(tasks.reduce((total, task) => total + (task[field] ?? 0), 0) * 100) / 100;
+
 function vehiclesRouter(store) {
   const router = express.Router();
 
@@ -18,6 +23,15 @@ function vehiclesRouter(store) {
     const vehicle = store.getVehicle(req.params.id);
     if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
     res.json(vehicle);
+  });
+
+  router.get('/:id/summary', (req, res) => {
+    const tasks = store.listTasks(req.params.id);
+    if (!tasks) return res.status(404).json({ error: 'Vehicle not found' });
+    res.json({
+      spent: sumCost(tasks.filter((t) => t.status === 'done'), 'actualCost'),
+      planned: sumCost(tasks.filter((t) => t.status !== 'done'), 'estimatedCost'),
+    });
   });
 
   router.patch('/:id', (req, res) => {
