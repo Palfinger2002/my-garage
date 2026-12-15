@@ -3,7 +3,7 @@ name: review-commit
 description: Review uncommitted changes before a commit with my six-question checklist
 argument-hint: "[what this commit should do]"
 disable-model-invocation: true
-allowed-tools: Bash(git status *) Bash(git diff *) Bash(git log *) Bash(npm test *)
+allowed-tools: Bash(git status *) Bash(git diff *) Bash(git log *) Bash(npm test *) Bash(npm run typecheck *)
 ---
 
 Review my uncommitted changes before I commit. I'm learning, so explain simply.
@@ -22,6 +22,12 @@ What this commit should do: $ARGUMENTS
 ## Tests
 
 !`npm test --prefix api 2>&1 | grep -E "(tests|pass|fail) [0-9]+|✖" || true`
+
+!`npm test --prefix web 2>&1 | grep -E "(tests|pass|fail) [0-9]+|✖" || true`
+
+!`npm run typecheck --prefix web 2>&1 | tail -n 20 || true`
+
+If the typecheck output shows any error, the verdict is "needs changes".
 
 If there are no pass/fail counts above, the tests did not run: the verdict is "needs changes".
 
