@@ -56,7 +56,7 @@ export default function VehicleView({ id }: { id: string }) {
         <>
           <VehicleDetails vehicle={data.vehicle} />
           <SummaryCard summary={data.summary} />
-          <TaskBoard tasks={data.tasks} />
+          <TaskBoard tasks={data.tasks} vehicleMileage={data.vehicle.mileage} onChanged={handleChanged} />
           <AddTaskForm vehicleId={id} onCreated={handleChanged} />
         </>
       )}

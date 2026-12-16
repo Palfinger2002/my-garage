@@ -1,4 +1,4 @@
-import type { NewTask, NewVehicle, Summary, Task, Vehicle } from './types.ts';
+import type { NewTask, NewVehicle, Summary, Task, TaskPatch, Vehicle } from './types.ts';
 
 // Every call goes to /api/..., which next.config.ts forwards to the API on port 3000.
 // Only call these from the browser (client components): a relative URL needs a browser.
@@ -64,4 +64,11 @@ export function listTasks(vehicleId: string): Promise<Task[]> {
 
 export function createTask(vehicleId: string, task: NewTask): Promise<Task> {
   return request<Task>(`${vehiclePath(vehicleId)}/tasks`, { method: 'POST', body: JSON.stringify(task) });
+}
+
+export function updateTask(vehicleId: string, taskId: string, patch: TaskPatch): Promise<Task> {
+  return request<Task>(`${vehiclePath(vehicleId)}/tasks/${encodeURIComponent(taskId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
 }

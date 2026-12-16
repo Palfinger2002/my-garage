@@ -26,3 +26,30 @@
   margin-top: 0.25rem;
   white-space: pre-wrap;
 }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.actions button {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.actions button:hover:enabled {
+  border-color: var(--accent);
+}
+
+.actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

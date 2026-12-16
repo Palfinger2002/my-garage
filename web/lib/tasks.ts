@@ -3,6 +3,13 @@ import type { Task, TaskStatus } from './types.ts';
 
 export type TasksByStatus = Record<TaskStatus, Task[]>;
 
+// Used for the column titles and the move buttons.
+export const STATUS_LABELS: Record<TaskStatus, string> = {
+  planned: 'Planned',
+  in_progress: 'In progress',
+  done: 'Done',
+};
+
 // Splits tasks into the three board columns. Keeps the order of the input inside a column.
 export function groupTasksByStatus(tasks: Task[]): TasksByStatus {
   const groups: TasksByStatus = { planned: [], in_progress: [], done: [] };

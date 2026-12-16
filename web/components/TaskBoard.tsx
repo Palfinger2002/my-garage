@@ -1,16 +1,16 @@
-import { groupTasksByStatus } from '../lib/tasks.ts';
+import { groupTasksByStatus, STATUS_LABELS } from '../lib/tasks.ts';
 import { TASK_STATUSES } from '../lib/types.ts';
-import type { Task, TaskStatus } from '../lib/types.ts';
+import type { Task } from '../lib/types.ts';
 import TaskCard from './TaskCard.tsx';
 import styles from './TaskBoard.module.css';
 
-const COLUMN_TITLES: Record<TaskStatus, string> = {
-  planned: 'Planned',
-  in_progress: 'In progress',
-  done: 'Done',
-};
+interface Props {
+  tasks: Task[];
+  vehicleMileage: number;
+  onChanged: () => void;
+}
 
-export default function TaskBoard({ tasks }: { tasks: Task[] }) {
+export default function TaskBoard({ tasks, vehicleMileage, onChanged }: Props) {
   const groups = groupTasksByStatus(tasks);
 
   return (
@@ -18,7 +18,7 @@ export default function TaskBoard({ tasks }: { tasks: Task[] }) {
       {TASK_STATUSES.map((status) => (
         <section key={status} className={styles.column}>
           <h2 className={styles.heading}>
-            {COLUMN_TITLES[status]} <span className={styles.count}>{groups[status].length}</span>
+            {STATUS_LABELS[status]} <span className={styles.count}>{groups[status].length}</span>
           </h2>
           {groups[status].length === 0 ? (
             <p className={styles.empty}>No tasks</p>
@@ -26,7 +26,7 @@ export default function TaskBoard({ tasks }: { tasks: Task[] }) {
             <ul className={styles.list}>
               {groups[status].map((task) => (
                 <li key={task.id}>
-                  <TaskCard task={task} />
+                  <TaskCard task={task} vehicleMileage={vehicleMileage} onChanged={onChanged} />
                 </li>
               ))}
             </ul>
