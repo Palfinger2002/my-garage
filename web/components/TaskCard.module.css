@@ -1,0 +1,28 @@
+.card {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.card p {
+  margin: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.card .meta {
+  margin-bottom: 0.25rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.card .notes {
+  margin-top: 0.25rem;
+  white-space: pre-wrap;
+}
