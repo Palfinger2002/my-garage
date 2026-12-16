@@ -4,23 +4,58 @@ Personal app to track repairs, replacements and upgrades for my car, scooter and
 
 Each vehicle has tasks (repair, replace, upgrade, maintenance). A task marked `done` is the service history; there is no separate history entity.
 
-Right now there is only the REST API in `api/`. The web frontend comes later.
+The project has two apps: the REST API in `api/` and a Next.js web frontend in `web/`.
 
-> **Data is kept in memory and is lost when the server restarts.**
+> **Data is kept in memory and is lost when the API restarts.**
 
 ## Getting started
 
-Requires Node.js 20 or newer.
+The API needs Node.js 20 or newer. The web app needs Node.js 22.18 or newer (its tests run TypeScript files directly with Node).
+
+Start the API first, then the web app, each in its own terminal:
 
 ```sh
 cd api
 npm install
-npm run dev     # start the API with auto-reload on http://localhost:3000
+npm run dev     # API with auto-reload on http://localhost:3000
+```
+
+```sh
+cd web
+npm install
+npm run dev     # web app on http://localhost:3001
+```
+
+Then open http://localhost:3001.
+
+### API scripts (in `api/`)
+
+```sh
+npm run dev     # start with auto-reload
 npm start       # start without auto-reload
 npm test        # run the tests
 ```
 
-Set `PORT` to use a different port, e.g. `PORT=4000 npm start`.
+Set `PORT` to use a different port, e.g. `PORT=4000 npm start`. The web app always forwards to port 3000 (set in `web/next.config.ts`), so keep the default when you use it.
+
+### Web scripts (in `web/`)
+
+```sh
+npm run dev        # development server on port 3001
+npm run build      # production build
+npm start          # serve the production build on port 3001 (run build first)
+npm test           # tests for the helpers in web/lib/
+npm run typecheck  # generate Next.js route types, then tsc --noEmit
+```
+
+## Web app
+
+The browser only calls the web app: requests to `/api/...` are forwarded to the API on port 3000.
+
+- **Garage** (`/`): lists your vehicles and adds new ones.
+- **Vehicle** (`/vehicles/:id`): vehicle details, money spent and planned, and tasks in three columns (Planned, In progress, Done). You can add a task and move it to another status. Moving it to Done asks for the date, the mileage and, optionally, the actual cost.
+
+Money is shown in hryvnias and distances in kilometres. The web app can't edit or delete vehicles or tasks; use the API for that.
 
 ## Endpoints
 
@@ -105,3 +140,4 @@ curl -X PATCH http://localhost:3000/vehicles/VEHICLE_ID/tasks/TASK_ID \
 ## Known limitations
 
 - A mistyped `mileageAtCompletion` on a done task (say `1200000` instead of `120000`) raises the vehicle's mileage. Because a vehicle's mileage can't be lowered, it can't be corrected afterwards: fixing or deleting the task does not bring it back down. We'll revisit this when data is persisted.
+- Task dates (`completedAt`) in the future are accepted, and so is a done task dated today with a `mileageAtCompletion` below the vehicle's `mileage` (it counts as a past record and leaves the vehicle's mileage alone).
