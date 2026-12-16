@@ -1,0 +1,21 @@
+.card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 3rem;
+  margin: 1.5rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+}
+
+.card dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.card dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
