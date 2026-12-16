@@ -32,12 +32,14 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 
 In scope:
 
-- Next.js ap in `web/` (App Router, JavaScript, CSS Modules), dev server on port 3001.
-- The web calls the API only through a Next.js rewrite: /api/_ -> http://localhost:3000/_.
-- Garage page (/): list of vehicles and a from to add one.
-- Vehicle page (/vehicles/[id]): vehicle details, spent/planned summary, and tasks in three columns: `Planned, In progress, Done`. A form to add a task, and buttons to move a task to another status.
-- Moving a task to Done opens a small form: completedAt prefilled with today and
-  mileageAtCompletion with the vehicle's mileage, both editable.
+- Next.js app in web/ (App Router, TypeScript in strict mode, CSS Modules), dev server on port 3001.
+- Types for Vehicle, Task and the summary live in one file and match the API exactly.
+- `npm run typecheck` (tsc --noEmit) must pass before committing.
+- The web app calls the API only through a Next.js rewrite: `/api/*` -> `http://localhost:3000/*`.
+- Garage page (/): list of vehicles and a form to add one.
+- Vehicle page (/vehicles/[id]): vehicle details, spent/planned summary, and tasks
+  in three columns: Planned, In progress, Done. A form to add a task, and buttons
+  to move a task to another status.
 - API errors ({ error }) are shown to the user.
 - Tests: pure helpers (grouping tasks by status, formatting money) with node:test.
   The UI is checked by hand.
@@ -47,7 +49,7 @@ Out of scope (don't add):
 - Any change to api/.
 - Editing or deleting from the UI, drag and drop.
 - Auth, database, reminders, budgets, photos, export.
-- Dependencies other than next, react and react-dom.
+- Dependencies other than next, react, react-dom, and the dev dependencies typescript, @types/react, @types/react-dom, @types/node.
 
 ## Rules
 
