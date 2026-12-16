@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { getSummary, getVehicle, listTasks } from '../lib/api.ts';
 import type { Summary, Task, Vehicle } from '../lib/types.ts';
+import AddTaskForm from './AddTaskForm.tsx';
 import ErrorMessage from './ErrorMessage.tsx';
 import SummaryCard from './SummaryCard.tsx';
 import TaskBoard from './TaskBoard.tsx';
@@ -20,6 +21,8 @@ interface VehicleData {
 export default function VehicleView({ id }: { id: string }) {
   const [data, setData] = useState<VehicleData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Changing this number loads everything again.
+  const [reloadCount, setReloadCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -33,7 +36,14 @@ export default function VehicleView({ id }: { id: string }) {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, reloadCount]);
+
+  // After a successful save the API works, so an old load error no longer applies.
+  // Reloading all three keeps the summary and the vehicle's mileage in step with the tasks.
+  function handleChanged() {
+    setError(null);
+    setReloadCount((count) => count + 1);
+  }
 
   return (
     <>
@@ -47,6 +57,7 @@ export default function VehicleView({ id }: { id: string }) {
           <VehicleDetails vehicle={data.vehicle} />
           <SummaryCard summary={data.summary} />
           <TaskBoard tasks={data.tasks} />
+          <AddTaskForm vehicleId={id} onCreated={handleChanged} />
         </>
       )}
     </>

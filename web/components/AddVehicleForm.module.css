@@ -21,7 +21,8 @@
 }
 
 .field input,
-.field select {
+.field select,
+.field textarea {
   padding: 0.4rem 0.5rem;
   border: 1px solid var(--border);
   border-radius: 6px;
