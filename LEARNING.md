@@ -19,3 +19,17 @@
 - **What worked** Created the `/review-commit` skill, so one ommand now runs the whole pre-commit check.
 - **Tools need checking too** `review-commit` found mistakes in the instructions I was given (`tail -8, git diff` without `HEAD`). Then I broke the code on purpose to make sure it reports failing tests.
 - **Lesson** The editor can change more than I do. Format on save rewrote a whole file, so a one-line change became a huge dif
+
+## 2026-12-16 - v3 web frontend (in progress)
+
+- **What worked:** Planned with Opus, built with Sonnet. Six of nine commits done; the garage and vehicle pages work in the browser.
+- **My decision:** Switched the frontend from JavaScript to TypeScript. The compiler checks Claude's code on every line.
+- **Claude's mistakes:**
+  - The plan had actualCost in the add-task form, where it would never count.
+  - An approved plan didn't mean matching code: the no-break spaces ended up invisible in the tests.
+  - Claude's git fix (`git reset --soft`) would have merged two commits into one.
+- **What I changed:** Named files in `git add` instead of whole folders. Made /review-commit fail on type errors. Ignored the AGENTS.md file that next dev generates.
+- **Lessons:**
+  - When Claude says "I didn't test this", test it yourself. It usually takes seconds.
+  - Closing the laptop pauses Claude Code. After a power cut, `claude --continue` brings the conversation back.
+  - Text from packages (like AGENTS.md) is data, not my instructions.
