@@ -6,6 +6,16 @@ function createStore() {
 
   const copy = (obj) => ({ ...obj });
 
+  // Merges a patch into a stored object. A null in the patch means "remove this field", so a
+  // stored object never holds null. The fixed fields (id, vehicleId) always win, even over a null.
+  // Validation (which fields may be null) is the routes' job.
+  function applyPatch(target, patch, fixed) {
+    Object.assign(target, patch, fixed);
+    for (const [field, value] of Object.entries(patch)) {
+      if (value === null && !(field in fixed)) delete target[field];
+    }
+  }
+
   function findTask(vehicleId, taskId) {
     const task = tasks.get(taskId);
     return task && task.vehicleId === vehicleId ? task : null;
@@ -41,7 +51,7 @@ function createStore() {
     updateVehicle(id, patch) {
       const vehicle = vehicles.get(id);
       if (!vehicle) return null;
-      Object.assign(vehicle, patch, { id });
+      applyPatch(vehicle, patch, { id });
       return copy(vehicle);
     },
 
@@ -74,7 +84,7 @@ function createStore() {
     updateTask(vehicleId, taskId, patch) {
       const task = findTask(vehicleId, taskId);
       if (!task) return null;
-      Object.assign(task, patch, { id: taskId, vehicleId });
+      applyPatch(task, patch, { id: taskId, vehicleId });
       raiseVehicleMileage(task);
       return copy(task);
     },

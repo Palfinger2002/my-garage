@@ -24,3 +24,9 @@ export function groupTasksByStatus(tasks: Task[]): TasksByStatus {
 export function nextStatuses(status: TaskStatus): TaskStatus[] {
   return TASK_STATUSES.filter((s) => s !== status);
 }
+
+// The confirmation text for deleting a vehicle: its tasks are deleted with it.
+export function deleteVehicleMessage(taskCount: number): string {
+  if (taskCount === 0) return 'This vehicle has no tasks.';
+  return `Its ${taskCount} ${taskCount === 1 ? 'task' : 'tasks'} will be deleted too.`;
+}

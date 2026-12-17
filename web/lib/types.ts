@@ -61,5 +61,19 @@ export type NewTask = Omit<Task, 'id' | 'vehicleId' | 'status' | 'priority'> & {
   priority?: TaskPriority;
 };
 
-// PATCH /vehicles/:id/tasks/:taskId: only the fields that are sent.
-export type TaskPatch = Partial<NewTask>;
+// PATCH bodies: only the fields that are sent are changed. null removes an optional field (the
+// API never returns null: a removed field is just left out). Required fields can't be null.
+
+// PATCH /vehicles/:id
+export type VehiclePatch = Partial<Omit<Vehicle, 'id' | 'year'>> & {
+  year?: number | null;
+};
+
+// PATCH /vehicles/:id/tasks/:taskId
+export type TaskPatch = Partial<Pick<Task, 'title' | 'category' | 'status' | 'priority'>> & {
+  estimatedCost?: number | null;
+  actualCost?: number | null;
+  completedAt?: string | null;
+  mileageAtCompletion?: number | null;
+  notes?: string | null;
+};

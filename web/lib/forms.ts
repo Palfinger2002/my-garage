@@ -7,3 +7,21 @@ export function parseOptionalNumber(text: string): number | undefined {
   if (trimmed === '') return undefined;
   return Number(trimmed.replace(',', '.'));
 }
+
+// For edit forms (PATCH), where null removes an optional field. An empty input means "remove it":
+// return null. Text that is not a number throws, so the form can show "<label> must be a number".
+// It must not become NaN or Infinity here: JSON.stringify turns both into null, which would silently
+// remove the field. The range (>= 0, year 1900..) is still left to the API.
+export function parseClearableNumber(text: string, label: string): number | null {
+  const trimmed = text.trim();
+  if (trimmed === '') return null;
+  const value = Number(trimmed.replace(',', '.'));
+  if (!Number.isFinite(value)) throw new Error(`${label} must be a number`);
+  return value;
+}
+
+// For edit forms: empty or whitespace-only text means "remove it" (null); otherwise the text, trimmed.
+export function clearableText(text: string): string | null {
+  const trimmed = text.trim();
+  return trimmed === '' ? null : trimmed;
+}

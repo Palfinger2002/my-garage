@@ -272,14 +272,51 @@ describe('PATCH /vehicles/:id', () => {
     assert.strictEqual(res.body.year, 2010);
   });
 
+  describe('null removes the year', () => {
+    test('{ year: null } -> 200, year is gone from the response and the store, the rest is kept', async () => {
+      const v = await createVehicle();
+
+      const res = await request(app).patch(`/vehicles/${v.id}`).send({ year: null });
+
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual('year' in res.body, false);
+      const { year, ...rest } = v;
+      assert.deepStrictEqual(res.body, rest);
+      assert.deepStrictEqual(store.getVehicle(v.id), rest);
+    });
+
+    test('{ year: null } on a vehicle without a year -> 200, no change', async () => {
+      const v = await createVehicle({ year: undefined });
+
+      const res = await request(app).patch(`/vehicles/${v.id}`).send({ year: null });
+
+      assert.strictEqual(res.status, 200);
+      assert.deepStrictEqual(res.body, v);
+    });
+
+    test('{ year: null, name } applies both', async () => {
+      const v = await createVehicle();
+
+      const res = await request(app).patch(`/vehicles/${v.id}`).send({ year: null, name: 'Renamed' });
+
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual('year' in res.body, false);
+      assert.strictEqual(res.body.name, 'Renamed');
+    });
+  });
+
   describe('400 { error } for an invalid patch, and the vehicle is unchanged', () => {
     const cases = {
       'unknown type': { type: 'boat' },
+      'null type': { type: null },
       'empty name': { name: '' },
       'blank name': { name: '  ' },
       'non-string name': { name: 7 },
+      'null name': { name: null },
       'empty make': { make: '' },
+      'null make': { make: null },
       'empty model': { model: '' },
+      'null model': { model: null },
       'string year': { year: '2016' },
       'year before 1900': { year: 1800 },
       'negative mileage': { mileage: -5 },
@@ -573,6 +610,28 @@ describe('GET /vehicles/:id/summary', () => {
     assert.strictEqual(res.status, 200);
 
     await assertSummary({ spent: 75, planned: 0 });
+  });
+
+  test('clearing actualCost of a done task lowers spent', async () => {
+    const task = await addDone({ actualCost: 75 });
+    await addDone({ actualCost: 20 });
+    await assertSummary({ spent: 95, planned: 0 });
+
+    const res = await request(app).patch(`/vehicles/${car.id}/tasks/${task.id}`).send({ actualCost: null });
+    assert.strictEqual(res.status, 200);
+
+    await assertSummary({ spent: 20, planned: 0 });
+  });
+
+  test('clearing estimatedCost of a planned task lowers planned', async () => {
+    const task = await addTask({ estimatedCost: 80 });
+    await addTask({ estimatedCost: 10 });
+    await assertSummary({ spent: 0, planned: 90 });
+
+    const res = await request(app).patch(`/vehicles/${car.id}/tasks/${task.id}`).send({ estimatedCost: null });
+    assert.strictEqual(res.status, 200);
+
+    await assertSummary({ spent: 0, planned: 10 });
   });
 
   test('a deleted task no longer counts', async () => {

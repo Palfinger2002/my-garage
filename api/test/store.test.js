@@ -13,6 +13,7 @@ const { createStore } = require('../db/store');
 //   getTask(vehicleId, taskId)                -> task | null
 //   updateTask(vehicleId, taskId, patch)      -> task | null
 //   deleteTask(vehicleId, taskId)             -> true | false
+// A null value in an update patch removes that field (nothing stores null).
 // Invariant: saving a task with status 'done' (createTask / updateTask) raises its vehicle's mileage
 // to the task's mileageAtCompletion when that is higher. It never lowers it.
 
@@ -103,6 +104,26 @@ describe('vehicles', () => {
     assert.strictEqual(updated.name, 'Renamed');
     assert.deepStrictEqual(store.getVehicle(v.id), updated);
     assert.strictEqual(store.getVehicle('hijacked'), null);
+  });
+
+  test('updateVehicle with a null value removes that field and keeps the others', () => {
+    const v = store.createVehicle(vehicleData());
+
+    const updated = store.updateVehicle(v.id, { year: null });
+
+    assert.strictEqual('year' in updated, false);
+    assert.deepStrictEqual(updated, (({ year, ...rest }) => rest)(v));
+    assert.deepStrictEqual(store.getVehicle(v.id), updated);
+  });
+
+  test('updateVehicle with id: null keeps the id', () => {
+    const v = store.createVehicle(vehicleData());
+
+    const updated = store.updateVehicle(v.id, { id: null, name: 'Renamed' });
+
+    assert.strictEqual(updated.id, v.id);
+    assert.strictEqual(updated.name, 'Renamed');
+    assert.deepStrictEqual(store.getVehicle(v.id), updated);
   });
 
   test('deleteVehicle removes it and returns true; false for an unknown id', () => {
@@ -197,6 +218,37 @@ describe('tasks', () => {
     assert.strictEqual(updated.status, 'done');
     assert.strictEqual(updated.actualCost, 55);
     assert.strictEqual(updated.title, 'Change oil'); // untouched field kept
+    assert.deepStrictEqual(store.getTask(vehicle.id, t.id), updated);
+  });
+
+  test('updateTask with null values removes those fields and keeps the others', () => {
+    const t = store.createTask(vehicle.id, taskData({ notes: 'old', actualCost: 55 }));
+
+    const updated = store.updateTask(vehicle.id, t.id, { notes: null, actualCost: null, title: 'Renamed' });
+
+    assert.strictEqual('notes' in updated, false);
+    assert.strictEqual('actualCost' in updated, false);
+    assert.strictEqual(updated.title, 'Renamed');
+    assert.deepStrictEqual(store.getTask(vehicle.id, t.id), updated);
+  });
+
+  test('updateTask with null for a field that is not set changes nothing and stores no null', () => {
+    const t = store.createTask(vehicle.id, taskData());
+
+    const updated = store.updateTask(vehicle.id, t.id, { notes: null });
+
+    assert.deepStrictEqual(updated, t);
+    assert.deepStrictEqual(store.getTask(vehicle.id, t.id), t);
+  });
+
+  test('updateTask with id: null or vehicleId: null keeps both', () => {
+    const t = store.createTask(vehicle.id, taskData());
+
+    const updated = store.updateTask(vehicle.id, t.id, { id: null, vehicleId: null, title: 'Renamed' });
+
+    assert.strictEqual(updated.id, t.id);
+    assert.strictEqual(updated.vehicleId, vehicle.id);
+    assert.strictEqual(updated.title, 'Renamed');
     assert.deepStrictEqual(store.getTask(vehicle.id, t.id), updated);
   });
 

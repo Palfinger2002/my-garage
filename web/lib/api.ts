@@ -1,4 +1,4 @@
-import type { NewTask, NewVehicle, Summary, Task, TaskPatch, Vehicle } from './types.ts';
+import type { NewTask, NewVehicle, Summary, Task, TaskPatch, Vehicle, VehiclePatch } from './types.ts';
 
 // Every call goes to /api/..., which next.config.ts forwards to the API on port 3000.
 // Only call these from the browser (client components): a relative URL needs a browser.
@@ -54,6 +54,15 @@ export function getVehicle(id: string): Promise<Vehicle> {
   return request<Vehicle>(vehiclePath(id));
 }
 
+export function updateVehicle(id: string, patch: VehiclePatch): Promise<Vehicle> {
+  return request<Vehicle>(vehiclePath(id), { method: 'PATCH', body: JSON.stringify(patch) });
+}
+
+// Deletes the vehicle and all its tasks (the API does that). Resolves with nothing (204).
+export function deleteVehicle(id: string): Promise<void> {
+  return request<void>(vehiclePath(id), { method: 'DELETE' });
+}
+
 export function getSummary(vehicleId: string): Promise<Summary> {
   return request<Summary>(`${vehiclePath(vehicleId)}/summary`);
 }
@@ -66,9 +75,14 @@ export function createTask(vehicleId: string, task: NewTask): Promise<Task> {
   return request<Task>(`${vehiclePath(vehicleId)}/tasks`, { method: 'POST', body: JSON.stringify(task) });
 }
 
+const taskPath = (vehicleId: string, taskId: string) =>
+  `${vehiclePath(vehicleId)}/tasks/${encodeURIComponent(taskId)}`;
+
 export function updateTask(vehicleId: string, taskId: string, patch: TaskPatch): Promise<Task> {
-  return request<Task>(`${vehiclePath(vehicleId)}/tasks/${encodeURIComponent(taskId)}`, {
-    method: 'PATCH',
-    body: JSON.stringify(patch),
-  });
+  return request<Task>(taskPath(vehicleId, taskId), { method: 'PATCH', body: JSON.stringify(patch) });
+}
+
+// Resolves with nothing (204).
+export function deleteTask(vehicleId: string, taskId: string): Promise<void> {
+  return request<void>(taskPath(vehicleId, taskId), { method: 'DELETE' });
 }

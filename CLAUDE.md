@@ -28,9 +28,7 @@ Personal app to track repairs, replacements and upgrades for my vehicles
   of done tasks, planned is the sum of estimatedCost of tasks that are not done.
   Missing costs count as 0.
 
-## Current version: v3 (web frontend)
-
-In scope:
+## Web app
 
 - Next.js app in web/ (App Router, TypeScript in strict mode, CSS Modules), dev server on port 3001.
 - Types for Vehicle, Task and the summary live in one file and match the API exactly.
@@ -44,12 +42,24 @@ In scope:
 - Tests: pure helpers (grouping tasks by status, formatting money) with node:test.
   The UI is checked by hand.
 
+## Current version: v3.2 (edit and delete)
+
+In scope:
+
+- API: PATCH accepts null for optional fields (vehicle: year; task: estimatedCost,
+  actualCost, completedAt, mileageAtCompletion, notes) and removes that field.
+  Required fields can't be null. The done rule is checked after the change, as before.
+- Web: edit and delete a task on its card; edit and delete a vehicle on its page.
+- Deleting asks for confirmation on the page (no browser dialogs). Deleting a vehicle
+  says how many tasks will be deleted with it, then goes back to the garage.
+- Edit forms are prefilled with the current values. Clearing an optional field removes it.
+- All new UI text is in English.
+
 Out of scope (don't add):
 
-- Any change to api/.
-- Editing or deleting from the UI, drag and drop.
-- Auth, database, reminders, budgets, photos, export.
-- Dependencies other than next, react, react-dom, and the dev dependencies typescript, @types/react, @types/react-dom, @types/node.
+- Undo, soft delete, history of changes.
+- Changing the mileage rules: a vehicle's mileage still can't decrease.
+- Database, auth, new dependencies.
 
 ## Rules
 
@@ -58,6 +68,7 @@ Out of scope (don't add):
 - Write tests first; `npm test` must be green before committing
 - One logical change per commit; never commit to main, work on a branch
 - Don't add dependencies without asking
+- Never commit. Stop after the change and let me review it; I make the commits.
 
 ## Commands
 
