@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupTasksByStatus, nextStatuses } from './tasks.ts';
+import { deleteVehicleMessage, groupTasksByStatus, nextStatuses } from './tasks.ts';
 import type { Task, TaskStatus } from './types.ts';
 
 let counter = 0;
@@ -72,5 +72,20 @@ describe('nextStatuses', () => {
     for (const status of ['planned', 'in_progress', 'done'] as const) {
       assert.ok(!nextStatuses(status).includes(status));
     }
+  });
+});
+
+describe('deleteVehicleMessage', () => {
+  it('says there are no tasks for 0', () => {
+    assert.equal(deleteVehicleMessage(0), 'This vehicle has no tasks.');
+  });
+
+  it('uses the singular for 1', () => {
+    assert.equal(deleteVehicleMessage(1), 'Its 1 task will be deleted too.');
+  });
+
+  it('uses the plural for more than 1', () => {
+    assert.equal(deleteVehicleMessage(2), 'Its 2 tasks will be deleted too.');
+    assert.equal(deleteVehicleMessage(11), 'Its 11 tasks will be deleted too.');
   });
 });
