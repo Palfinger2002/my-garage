@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { listVehicles } from '../lib/api.ts';
-import type { Vehicle } from '../lib/types.ts';
-import AddVehicleForm from './AddVehicleForm.tsx';
-import ErrorMessage from './ErrorMessage.tsx';
-import VehicleList from './VehicleList.tsx';
+import { listVehicles } from '../../../lib/api.ts';
+import type { Vehicle } from '../../../lib/types.ts';
+import AddVehicleForm from '../AddVehicleForm/AddVehicleForm.tsx';
+import ErrorMessage from '../../shared/ErrorMessage/ErrorMessage.tsx';
+import VehicleList from '../VehicleList/VehicleList.tsx';
 
 // Loads the vehicles in the browser (a relative /api URL only works there) and shows the list
 // with the add form.

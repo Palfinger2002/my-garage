@@ -1,8 +1,9 @@
-/* Same look as the add vehicle form, plus a row of two buttons. */
+/* Form on the page, in a box: the add vehicle and add task forms. */
 .form {
   display: grid;
   gap: 0.75rem;
   max-width: 24rem;
+  margin-top: 2rem;
   padding: 1rem;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -21,22 +22,18 @@
 }
 
 .field input,
-.field select {
+.field select,
+.field textarea {
   padding: 0.4rem 0.5rem;
   border: 1px solid var(--border);
   border-radius: 6px;
   font: inherit;
 }
 
-.buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.buttons button {
+.form button {
+  justify-self: start;
   padding: 0.45rem 1rem;
-  border: 1px solid var(--accent);
+  border: 0;
   border-radius: 6px;
   background: var(--accent);
   color: #fff;
@@ -44,13 +41,7 @@
   cursor: pointer;
 }
 
-.buttons .secondary {
-  border-color: var(--border);
-  background: var(--bg);
-  color: var(--text);
-}
-
-.buttons button:disabled {
+.form button:disabled {
   opacity: 0.6;
   cursor: default;
 }

@@ -3,16 +3,16 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { deleteVehicle, getSummary, getVehicle, listTasks } from '../lib/api.ts';
-import { deleteVehicleMessage } from '../lib/tasks.ts';
-import type { Summary, Task, Vehicle } from '../lib/types.ts';
-import AddTaskForm from './AddTaskForm.tsx';
-import ConfirmDelete from './ConfirmDelete.tsx';
-import EditVehicleForm from './EditVehicleForm.tsx';
-import ErrorMessage from './ErrorMessage.tsx';
-import SummaryCard from './SummaryCard.tsx';
-import TaskBoard from './TaskBoard.tsx';
-import VehicleDetails from './VehicleDetails.tsx';
+import { deleteVehicle, getSummary, getVehicle, listTasks } from '../../../lib/api.ts';
+import { deleteVehicleMessage } from '../../../lib/tasks.ts';
+import type { Summary, Task, Vehicle } from '../../../lib/types.ts';
+import AddTaskForm from '../../tasks/AddTaskForm/AddTaskForm.tsx';
+import ConfirmDelete from '../../shared/ConfirmDelete/ConfirmDelete.tsx';
+import EditVehicleForm from '../EditVehicleForm/EditVehicleForm.tsx';
+import ErrorMessage from '../../shared/ErrorMessage/ErrorMessage.tsx';
+import SummaryCard from '../SummaryCard/SummaryCard.tsx';
+import TaskBoard from '../../tasks/TaskBoard/TaskBoard.tsx';
+import VehicleDetails from '../VehicleDetails/VehicleDetails.tsx';
 import styles from './VehicleView.module.css';
 
 interface VehicleData {

@@ -1,3 +1,4 @@
+/* Compact form inside a task card: the done and edit task forms. */
 .form {
   display: grid;
   gap: 0.5rem;
