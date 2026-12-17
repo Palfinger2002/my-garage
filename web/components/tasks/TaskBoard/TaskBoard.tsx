@@ -1,7 +1,7 @@
-import { groupTasksByStatus, STATUS_LABELS } from '../lib/tasks.ts';
-import { TASK_STATUSES } from '../lib/types.ts';
-import type { Task } from '../lib/types.ts';
-import TaskCard from './TaskCard.tsx';
+import { groupTasksByStatus, STATUS_LABELS } from '../../../lib/tasks.ts';
+import { TASK_STATUSES } from '../../../lib/types.ts';
+import type { Task } from '../../../lib/types.ts';
+import TaskCard from '../TaskCard/TaskCard.tsx';
 import styles from './TaskBoard.module.css';
 
 interface Props {

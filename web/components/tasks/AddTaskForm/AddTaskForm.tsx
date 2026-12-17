@@ -2,12 +2,12 @@
 
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { createTask } from '../lib/api.ts';
-import { parseOptionalNumber } from '../lib/forms.ts';
-import { TASK_CATEGORIES, TASK_PRIORITIES } from '../lib/types.ts';
-import ErrorMessage from './ErrorMessage.tsx';
-// Same look as the add vehicle form.
-import styles from './AddVehicleForm.module.css';
+import { createTask } from '../../../lib/api.ts';
+import { parseOptionalNumber } from '../../../lib/forms.ts';
+import { TASK_CATEGORIES, TASK_PRIORITIES } from '../../../lib/types.ts';
+import ErrorMessage from '../../shared/ErrorMessage/ErrorMessage.tsx';
+// The page form style (shared with the add vehicle form).
+import styles from '../../shared/forms/pageForm.module.css';
 
 // There is no status or actual cost here: a new task is always planned (the API's default), and
 // the actual cost is entered when the task is moved to Done.

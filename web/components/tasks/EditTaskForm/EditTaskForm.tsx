@@ -2,13 +2,13 @@
 
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { updateTask } from '../lib/api.ts';
-import { clearableText, parseClearableNumber } from '../lib/forms.ts';
-import { TASK_CATEGORIES, TASK_PRIORITIES } from '../lib/types.ts';
-import type { Task, TaskPatch } from '../lib/types.ts';
-import ErrorMessage from './ErrorMessage.tsx';
-// Same compact look as the done form, which also sits inside a task card.
-import styles from './DoneForm.module.css';
+import { updateTask } from '../../../lib/api.ts';
+import { clearableText, parseClearableNumber } from '../../../lib/forms.ts';
+import { TASK_CATEGORIES, TASK_PRIORITIES } from '../../../lib/types.ts';
+import type { Task, TaskPatch } from '../../../lib/types.ts';
+import ErrorMessage from '../../shared/ErrorMessage/ErrorMessage.tsx';
+// The compact form style for forms inside a task card (shared with the done form).
+import styles from '../../shared/forms/cardForm.module.css';
 
 interface Props {
   task: Task;

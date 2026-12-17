@@ -1,5 +1,5 @@
-import { formatMileage } from '../lib/format.ts';
-import type { Vehicle } from '../lib/types.ts';
+import { formatMileage } from '../../../lib/format.ts';
+import type { Vehicle } from '../../../lib/types.ts';
 import styles from './VehicleDetails.module.css';
 
 export default function VehicleDetails({ vehicle }: { vehicle: Vehicle }) {
