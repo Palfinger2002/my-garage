@@ -32,6 +32,9 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 
 - Next.js app in web/ (App Router, TypeScript in strict mode, CSS Modules), dev server on port 3001.
 - Types for Vehicle, Task and the summary live in one file and match the API exactly.
+- Components live in web/components, grouped by feature: shared/, garage/, vehicle/, tasks/.
+  Each component has its own folder with its .tsx and its .module.css (e.g. tasks/TaskCard/).
+  Styles used by several components go in shared/forms/.
 - `npm run typecheck` (tsc --noEmit) must pass before committing.
 - The web app calls the API only through a Next.js rewrite: `/api/*` -> `http://localhost:3000/*`.
 - Garage page (/): list of vehicles and a form to add one.
