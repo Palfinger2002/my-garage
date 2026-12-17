@@ -18,12 +18,15 @@ const vehicleRules = {
 };
 
 const VEHICLE_REQUIRED = ['type', 'name', 'make', 'model'];
+// Optional fields a PATCH may set to null, which removes them. Everything else rejects null.
+const VEHICLE_CLEARABLE = ['year'];
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 // Validates a vehicle body. Returns { value } with only the known fields, or { error }.
 //   partial: false (POST)  -> required fields must be present, mileage defaults to 0
-//   partial: true  (PATCH) -> only the fields that were sent are validated, no defaults
+//   partial: true  (PATCH) -> only the fields that were sent are validated, no defaults;
+//                             null on a clearable field is kept as null (the store removes the field)
 function validateVehicle(body, { partial = false } = {}) {
   if (!isPlainObject(body)) return { error: 'Request body must be a JSON object' };
 
@@ -31,6 +34,10 @@ function validateVehicle(body, { partial = false } = {}) {
   for (const field of Object.keys(vehicleRules)) {
     if (body[field] === undefined) {
       if (!partial && VEHICLE_REQUIRED.includes(field)) return { error: `${field} is required` };
+      continue;
+    }
+    if (partial && body[field] === null && VEHICLE_CLEARABLE.includes(field)) {
+      value[field] = null;
       continue;
     }
     const error = vehicleRules[field](body[field]);
@@ -91,6 +98,7 @@ const taskRules = {
 };
 
 const TASK_REQUIRED = ['title', 'category'];
+const TASK_CLEARABLE = ['estimatedCost', 'actualCost', 'completedAt', 'mileageAtCompletion', 'notes'];
 
 // Same contract as validateVehicle. On create, status defaults to planned and priority to medium.
 // id and vehicleId are never taken from the body.
@@ -101,6 +109,10 @@ function validateTask(body, { partial = false } = {}) {
   for (const field of Object.keys(taskRules)) {
     if (body[field] === undefined) {
       if (!partial && TASK_REQUIRED.includes(field)) return { error: `${field} is required` };
+      continue;
+    }
+    if (partial && body[field] === null && TASK_CLEARABLE.includes(field)) {
+      value[field] = null;
       continue;
     }
     const error = taskRules[field](body[field]);
@@ -117,11 +129,12 @@ function validateTask(body, { partial = false } = {}) {
 
 // A done task is the service history, so it must say when and at what mileage. Takes the whole task
 // as it will be saved (on PATCH: existing task + patch). Returns an error message or null.
-// Checks "is it there" (=== undefined), not truthiness, so mileageAtCompletion 0 is fine.
+// Checks "is it there", not truthiness, so mileageAtCompletion 0 is fine. A null from the patch
+// means the field is being removed, so it counts as missing (== null covers undefined and null).
 function checkDoneTask(task) {
   if (task.status !== 'done') return null;
   for (const field of ['completedAt', 'mileageAtCompletion']) {
-    if (task[field] === undefined) return `${field} is required when status is done`;
+    if (task[field] == null) return `${field} is required when status is done`;
   }
   return null;
 }

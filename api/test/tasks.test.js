@@ -556,7 +556,8 @@ describe('PATCH /vehicles/:id/tasks/:taskId', () => {
       });
     }
 
-    for (const completedAt of ['2026-02-30', '2026-13-01', 'yesterday', 20261201, null]) {
+    // null is not here: on PATCH it removes completedAt (see "null removes an optional field").
+    for (const completedAt of ['2026-02-30', '2026-13-01', 'yesterday', 20261201]) {
       test(`rejects ${JSON.stringify(completedAt)} and changes nothing`, async () => {
         const t = await createTask();
 
@@ -572,7 +573,9 @@ describe('PATCH /vehicles/:id/tasks/:taskId', () => {
     const cases = {
       'empty title': { title: '' },
       'non-string title': { title: 1 },
+      'null title': { title: null },
       'unknown category': { category: 'wash' },
+      'null category': { category: null },
       'unknown status': { status: 'finished' },
       'null status': { status: null },
       'unknown priority': { priority: 'urgent' },
@@ -601,6 +604,100 @@ describe('PATCH /vehicles/:id/tasks/:taskId', () => {
 
       assertError(res, 400);
       assert.deepStrictEqual(store.getTask(vehicle.id, t.id), t);
+    });
+  });
+
+  describe('null removes an optional field', () => {
+    const CLEARABLE = ['estimatedCost', 'actualCost', 'completedAt', 'mileageAtCompletion', 'notes'];
+
+    for (const field of CLEARABLE) {
+      test(`{ ${field}: null } -> 200, ${field} is gone from the response and the store`, async () => {
+        const t = await createTask(); // in_progress, every field set
+
+        const res = await request(app).patch(taskUrl(t.id)).send({ [field]: null });
+
+        assert.strictEqual(res.status, 200);
+        assert.strictEqual(field in res.body, false);
+        const { [field]: removed, ...rest } = t;
+        assert.deepStrictEqual(res.body, rest);
+        assert.deepStrictEqual(store.getTask(vehicle.id, t.id), rest);
+      });
+    }
+
+    test('clearing a field that is not set -> 200, no change', async () => {
+      const t = await createTask({ notes: undefined });
+
+      const res = await request(app).patch(taskUrl(t.id)).send({ notes: null });
+
+      assert.strictEqual(res.status, 200);
+      assert.deepStrictEqual(res.body, t);
+      assert.deepStrictEqual(store.getTask(vehicle.id, t.id), t);
+    });
+
+    test('clearing and setting in one patch applies both', async () => {
+      const t = await createTask();
+
+      const res = await request(app).patch(taskUrl(t.id)).send({ notes: null, title: 'Renamed' });
+
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual('notes' in res.body, false);
+      assert.strictEqual(res.body.title, 'Renamed');
+    });
+
+    test('a valid clear with an invalid field -> 400, nothing applied', async () => {
+      const t = await createTask();
+
+      const res = await request(app).patch(taskUrl(t.id)).send({ notes: null, title: '' });
+
+      assertError(res, 400);
+      assert.deepStrictEqual(store.getTask(vehicle.id, t.id), t);
+    });
+
+    describe('the done rule is checked after the change', () => {
+      for (const field of ['completedAt', 'mileageAtCompletion']) {
+        test(`done task, { ${field}: null } -> 400 naming ${field}, task unchanged`, async () => {
+          const t = await createTask({ status: 'done' });
+
+          const res = await request(app).patch(taskUrl(t.id)).send({ [field]: null });
+
+          assertError(res, 400);
+          assert.match(res.body.error, new RegExp(`${field} is required when status is done`));
+          assert.deepStrictEqual(store.getTask(vehicle.id, t.id), t);
+        });
+      }
+
+      test('done task, { status: "planned", completedAt: null } -> 200, completedAt removed', async () => {
+        const t = await createTask({ status: 'done' });
+
+        const res = await request(app).patch(taskUrl(t.id)).send({ status: 'planned', completedAt: null });
+
+        assert.strictEqual(res.status, 200);
+        assert.strictEqual(res.body.status, 'planned');
+        assert.strictEqual('completedAt' in res.body, false);
+      });
+
+      test('planned task, { status: "done", completedAt: null, mileageAtCompletion: 5 } -> 400, unchanged', async () => {
+        const t = await createTask({ status: 'planned' });
+
+        const res = await request(app)
+          .patch(taskUrl(t.id))
+          .send({ status: 'done', completedAt: null, mileageAtCompletion: 5 });
+
+        assertError(res, 400);
+        assert.match(res.body.error, /completedAt is required when status is done/);
+        assert.deepStrictEqual(store.getTask(vehicle.id, t.id), t);
+      });
+
+      test('done task: actualCost and notes can be cleared (not part of the rule)', async () => {
+        const t = await createTask({ status: 'done' });
+
+        const res = await request(app).patch(taskUrl(t.id)).send({ actualCost: null, notes: null });
+
+        assert.strictEqual(res.status, 200);
+        assert.strictEqual(res.body.status, 'done');
+        assert.strictEqual('actualCost' in res.body, false);
+        assert.strictEqual('notes' in res.body, false);
+      });
     });
   });
 
@@ -896,6 +993,16 @@ describe('saving a task as done raises the vehicle mileage', () => {
     assert.strictEqual(await mileage(), 125000);
 
     await request(app).delete(taskUrl(t.id, car.id));
+    assert.strictEqual(await mileage(), 125000);
+  });
+
+  test('clearing mileageAtCompletion (moving back from done) does not lower the vehicle mileage', async () => {
+    const t = (await post({ status: 'done', mileageAtCompletion: 125000 })).body;
+
+    const res = await patch(t.id, { status: 'planned', mileageAtCompletion: null });
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual('mileageAtCompletion' in res.body, false);
     assert.strictEqual(await mileage(), 125000);
   });
 
