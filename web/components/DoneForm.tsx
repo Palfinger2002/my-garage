@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { updateTask } from '../lib/api.ts';
 import { toIsoDate } from '../lib/format.ts';
-import { parseOptionalNumber } from '../lib/forms.ts';
+import { clearableText, parseClearableNumber } from '../lib/forms.ts';
 import type { Task } from '../lib/types.ts';
 import ErrorMessage from './ErrorMessage.tsx';
 import styles from './DoneForm.module.css';
@@ -30,11 +30,13 @@ export default function DoneForm({ task, vehicleMileage, onSaved, onCancel }: Pr
     try {
       await updateTask(task.vehicleId, task.id, {
         status: 'done',
-        // Both are always sent, even when empty, so the API rejects them. A task that was done
-        // before still has old values, and leaving a field out would silently reuse them.
-        completedAt: text('completedAt'),
-        mileageAtCompletion: parseOptionalNumber(text('mileageAtCompletion')) ?? Number.NaN,
-        actualCost: parseOptionalNumber(text('actualCost')),
+        // Every field is sent. An empty one is sent as null, which removes it: for the date and the
+        // mileage the API then says they are required (leaving them out would silently reuse old
+        // values of a task that was done before), and an emptied actual cost is removed.
+        // Text that is not a number throws here, so it can't turn into null and remove the field.
+        completedAt: clearableText(text('completedAt')),
+        mileageAtCompletion: parseClearableNumber(text('mileageAtCompletion'), 'Mileage'),
+        actualCost: parseClearableNumber(text('actualCost'), 'Actual cost'),
       });
       onSaved();
     } catch (err) {
@@ -55,7 +57,7 @@ export default function DoneForm({ task, vehicleMileage, onSaved, onCancel }: Pr
       </label>
       <label className={styles.field}>
         Actual cost, ₴ (optional)
-        {/* Shows a cost the task already has, because an empty field does not remove it. */}
+        {/* Prefilled with the cost the task already has. Emptying it removes the cost. */}
         <input name="actualCost" type="text" inputMode="decimal" defaultValue={task.actualCost ?? ''} />
       </label>
 

@@ -1,0 +1,40 @@
+.box {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--error);
+  border-radius: 6px;
+  background: #fef3f2;
+}
+
+.message {
+  margin: 0;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.buttons button {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.buttons .danger {
+  border-color: var(--error);
+  background: var(--error);
+  color: #fff;
+}
+
+.buttons button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
