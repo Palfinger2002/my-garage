@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { formatMileage } from '../../../lib/format.ts';
-import type { Vehicle } from '../../../lib/types.ts';
+import { formatMileage } from '@/lib/format';
+import type { Vehicle } from '@/lib/types';
 import styles from './VehicleList.module.css';
 
 export default function VehicleList({ vehicles }: { vehicles: Vehicle[] }) {

@@ -25,3 +25,9 @@ export function clearableText(text: string): string | null {
   const trimmed = text.trim();
   return trimmed === '' ? null : trimmed;
 }
+
+// The value for a date input, which only holds YYYY-MM-DD. completedAt may be a full timestamp, so
+// only its date part is kept; no date gives "".
+export function dateInputValue(date: string | undefined): string {
+  return date?.slice(0, 10) ?? '';
+}

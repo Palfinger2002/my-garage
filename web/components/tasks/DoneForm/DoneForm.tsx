@@ -2,12 +2,12 @@
 
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { updateTask } from '../../../lib/api.ts';
-import { toIsoDate } from '../../../lib/format.ts';
-import { clearableText, parseClearableNumber } from '../../../lib/forms.ts';
-import type { Task } from '../../../lib/types.ts';
-import ErrorMessage from '../../shared/ErrorMessage/ErrorMessage.tsx';
-import styles from '../../shared/forms/cardForm.module.css';
+import { updateTask } from '@/lib/api';
+import { toIsoDate } from '@/lib/format';
+import { clearableText, parseClearableNumber } from '@/lib/forms';
+import type { Task } from '@/lib/types';
+import ErrorMessage from '@/components/shared/ErrorMessage/ErrorMessage';
+import styles from '@/components/shared/forms/cardForm.module.css';
 
 interface Props {
   task: Task;

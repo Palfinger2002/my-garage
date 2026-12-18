@@ -32,9 +32,13 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 
 - Next.js app in web/ (App Router, TypeScript in strict mode, CSS Modules), dev server on port 3001.
 - Types for Vehicle, Task and the summary live in one file and match the API exactly.
-- Components live in web/components, grouped by feature: shared/, garage/, vehicle/, tasks/.
-  Each component has its own folder with its .tsx and its .module.css (e.g. tasks/TaskCard/).
-  Styles used by several components go in shared/forms/.
+- Pages and their data loading live next to the route: app/<route>/\_components/
+  (e.g. app/vehicles/[id]/\_components/VehicleView.tsx).
+- Reusable components live in web/components, grouped by feature: garage/, vehicle/, tasks/, shared/.
+  A feature folder may import from shared/, but not from another feature.
+- Form fields shared by the add and edit forms live in one component (e.g. tasks/TaskFields).
+- Components and pages import with the @/ alias (e.g. @/lib/api). Files in lib/ import each
+  other with relative paths and the .ts extension, because node:test runs them directly.
 - `npm run typecheck` (tsc --noEmit) must pass before committing.
 - The web app calls the API only through a Next.js rewrite: `/api/*` -> `http://localhost:3000/*`.
 - Garage page (/): list of vehicles and a form to add one.
@@ -45,24 +49,17 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Tests: pure helpers (grouping tasks by status, formatting money) with node:test.
   The UI is checked by hand.
 
-## Current version: v3.2 (edit and delete)
+## Current version: web structure refactor
 
 In scope:
 
-- API: PATCH accepts null for optional fields (vehicle: year; task: estimatedCost,
-  actualCost, completedAt, mileageAtCompletion, notes) and removes that field.
-  Required fields can't be null. The done rule is checked after the change, as before.
-- Web: edit and delete a task on its card; edit and delete a vehicle on its page.
-- Deleting asks for confirmation on the page (no browser dialogs). Deleting a vehicle
-  says how many tasks will be deleted with it, then goes back to the garage.
-- Edit forms are prefilled with the current values. Clearing an optional field removes it.
-- All new UI text is in English.
+- Make the code follow the "Web app" rules: page views in app/<route>/\_components/,
+  @/ imports, shared TaskFields and VehicleFields.
 
 Out of scope (don't add):
 
-- Undo, soft delete, history of changes.
-- Changing the mileage rules: a vehicle's mileage still can't decrease.
-- Database, auth, new dependencies.
+- Any change in behaviour: users see and send exactly the same things as before.
+- API changes, new features, new dependencies.
 
 ## Rules
 
@@ -72,6 +69,7 @@ Out of scope (don't add):
 - One logical change per commit; never commit to main, work on a branch
 - Don't add dependencies without asking
 - Never commit. Stop after the change and let me review it; I make the commits.
+- When a version is merged, its rules move into the permanent sections and "Current version" describes the next one.
 
 ## Commands
 

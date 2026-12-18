@@ -18,6 +18,9 @@
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true,
     "incremental": true,
+    "paths": {
+      "@/*": ["./*"]
+    },
     "plugins": [
       {
         "name": "next"

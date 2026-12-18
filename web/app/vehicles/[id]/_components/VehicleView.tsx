@@ -3,16 +3,16 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { deleteVehicle, getSummary, getVehicle, listTasks } from '../../../lib/api.ts';
-import { deleteVehicleMessage } from '../../../lib/tasks.ts';
-import type { Summary, Task, Vehicle } from '../../../lib/types.ts';
-import AddTaskForm from '../../tasks/AddTaskForm/AddTaskForm.tsx';
-import ConfirmDelete from '../../shared/ConfirmDelete/ConfirmDelete.tsx';
-import EditVehicleForm from '../EditVehicleForm/EditVehicleForm.tsx';
-import ErrorMessage from '../../shared/ErrorMessage/ErrorMessage.tsx';
-import SummaryCard from '../SummaryCard/SummaryCard.tsx';
-import TaskBoard from '../../tasks/TaskBoard/TaskBoard.tsx';
-import VehicleDetails from '../VehicleDetails/VehicleDetails.tsx';
+import { deleteVehicle, getSummary, getVehicle, listTasks } from '@/lib/api';
+import { deleteVehicleMessage } from '@/lib/tasks';
+import type { Summary, Task, Vehicle } from '@/lib/types';
+import AddTaskForm from '@/components/tasks/AddTaskForm/AddTaskForm';
+import ConfirmDelete from '@/components/shared/ConfirmDelete/ConfirmDelete';
+import EditVehicleForm from '@/components/vehicle/EditVehicleForm/EditVehicleForm';
+import ErrorMessage from '@/components/shared/ErrorMessage/ErrorMessage';
+import SummaryCard from '@/components/vehicle/SummaryCard/SummaryCard';
+import TaskBoard from '@/components/tasks/TaskBoard/TaskBoard';
+import VehicleDetails from '@/components/vehicle/VehicleDetails/VehicleDetails';
 import styles from './VehicleView.module.css';
 
 interface VehicleData {
