@@ -1,6 +1,6 @@
-const { test, describe, beforeEach } = require('node:test');
-const assert = require('node:assert');
-const { createStore } = require('../db/store');
+import { test, describe, beforeEach } from 'node:test';
+import assert from 'node:assert';
+import { createStore } from '../db/store.js';
 
 // Store contract (the store does NOT validate input; routes do that):
 //   createVehicle(data)                       -> vehicle

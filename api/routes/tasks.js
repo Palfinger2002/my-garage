@@ -1,8 +1,8 @@
-const express = require('express');
-const { validateTask, checkDoneTask } = require('../validation');
+import express from 'express';
+import { validateTask, checkDoneTask } from '../validation.js';
 
 // Mounted at /vehicles/:vehicleId/tasks. An unknown vehicle is always a 404, checked before the body.
-function tasksRouter(store) {
+export function tasksRouter(store) {
   const router = express.Router({ mergeParams: true });
 
   router.use((req, res, next) => {
@@ -50,5 +50,3 @@ function tasksRouter(store) {
 
   return router;
 }
-
-module.exports = { tasksRouter };

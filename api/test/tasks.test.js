@@ -1,8 +1,8 @@
-const { test, describe, beforeEach } = require('node:test');
-const assert = require('node:assert');
-const request = require('supertest');
-const { createApp } = require('../app');
-const { createStore } = require('../db/store');
+import { test, describe, beforeEach } from 'node:test';
+import assert from 'node:assert';
+import request from 'supertest';
+import { createApp } from '../app.js';
+import { createStore } from '../db/store.js';
 
 const validVehicle = (overrides = {}) => ({
   type: 'car',

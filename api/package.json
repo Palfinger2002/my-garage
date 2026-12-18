@@ -2,6 +2,7 @@
   "name": "my-garage-api",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "REST API for tracking vehicle repairs, replacements and upgrades",
   "main": "server.js",
   "scripts": {

@@ -1,7 +1,7 @@
-const { test } = require('node:test');
-const assert = require('node:assert');
-const request = require('supertest');
-const { createApp } = require('../app');
+import { test } from 'node:test';
+import assert from 'node:assert';
+import request from 'supertest';
+import { createApp } from '../app.js';
 
 test('unknown route returns 404 with { error }', async () => {
   const app = createApp();

@@ -1,6 +1,6 @@
-const { randomUUID } = require('node:crypto');
+import { randomUUID } from 'node:crypto';
 
-function createStore() {
+export function createStore() {
   const vehicles = new Map();
   const tasks = new Map(); // taskId -> task
 
@@ -94,5 +94,3 @@ function createStore() {
     },
   };
 }
-
-module.exports = { createStore };

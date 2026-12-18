@@ -1,9 +1,9 @@
-const express = require('express');
-const { createStore } = require('./db/store');
-const { vehiclesRouter } = require('./routes/vehicles');
-const { tasksRouter } = require('./routes/tasks');
+import express from 'express';
+import { createStore } from './db/store.js';
+import { vehiclesRouter } from './routes/vehicles.js';
+import { tasksRouter } from './routes/tasks.js';
 
-function createApp(store = createStore()) {
+export function createApp(store = createStore()) {
   const app = express();
   app.use(express.json());
 
@@ -23,5 +23,3 @@ function createApp(store = createStore()) {
 
   return app;
 }
-
-module.exports = { createApp };

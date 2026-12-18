@@ -27,7 +27,7 @@ const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArr
 //   partial: false (POST)  -> required fields must be present, mileage defaults to 0
 //   partial: true  (PATCH) -> only the fields that were sent are validated, no defaults;
 //                             null on a clearable field is kept as null (the store removes the field)
-function validateVehicle(body, { partial = false } = {}) {
+export function validateVehicle(body, { partial = false } = {}) {
   if (!isPlainObject(body)) return { error: 'Request body must be a JSON object' };
 
   const value = {};
@@ -102,7 +102,7 @@ const TASK_CLEARABLE = ['estimatedCost', 'actualCost', 'completedAt', 'mileageAt
 
 // Same contract as validateVehicle. On create, status defaults to planned and priority to medium.
 // id and vehicleId are never taken from the body.
-function validateTask(body, { partial = false } = {}) {
+export function validateTask(body, { partial = false } = {}) {
   if (!isPlainObject(body)) return { error: 'Request body must be a JSON object' };
 
   const value = {};
@@ -131,12 +131,10 @@ function validateTask(body, { partial = false } = {}) {
 // as it will be saved (on PATCH: existing task + patch). Returns an error message or null.
 // Checks "is it there", not truthiness, so mileageAtCompletion 0 is fine. A null from the patch
 // means the field is being removed, so it counts as missing (== null covers undefined and null).
-function checkDoneTask(task) {
+export function checkDoneTask(task) {
   if (task.status !== 'done') return null;
   for (const field of ['completedAt', 'mileageAtCompletion']) {
     if (task[field] == null) return `${field} is required when status is done`;
   }
   return null;
 }
-
-module.exports = { validateVehicle, validateTask, checkDoneTask };

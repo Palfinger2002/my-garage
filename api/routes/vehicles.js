@@ -1,12 +1,12 @@
-const express = require('express');
-const { validateVehicle } = require('../validation');
+import express from 'express';
+import { validateVehicle } from '../validation.js';
 
 // Money totals are rounded to 2 decimals, so 0.1 + 0.2 reports 0.3. Only the total is rounded.
 // A task without that cost counts as 0.
 const sumCost = (tasks, field) =>
   Math.round(tasks.reduce((total, task) => total + (task[field] ?? 0), 0) * 100) / 100;
 
-function vehiclesRouter(store) {
+export function vehiclesRouter(store) {
   const router = express.Router();
 
   router.post('/', (req, res) => {
@@ -54,5 +54,3 @@ function vehiclesRouter(store) {
 
   return router;
 }
-
-module.exports = { vehiclesRouter };
