@@ -1,7 +1,8 @@
 import express from 'express';
+import type { ErrorRequestHandler } from 'express';
 import { createStore } from './db/store.ts';
-import { vehiclesRouter } from './routes/vehicles.js';
-import { tasksRouter } from './routes/tasks.js';
+import { vehiclesRouter } from './routes/vehicles.ts';
+import { tasksRouter } from './routes/tasks.ts';
 
 export function createApp(store = createStore()) {
   const app = express();
@@ -15,11 +16,14 @@ export function createApp(store = createStore()) {
   });
 
   // Body-parser errors (malformed JSON, ...) carry a 4xx status; anything else is a bug.
-  app.use((err, req, res, next) => {
+  // Express knows an error handler by its 4 parameters, so next stays even though it is unused.
+  // ErrorRequestHandler types err as any: it can be anything that was thrown.
+  const handleError: ErrorRequestHandler = (err, req, res, next) => {
     const status = err.status >= 400 && err.status < 500 ? err.status : 500;
     if (status === 500) console.error(err);
     res.status(status).json({ error: status === 500 ? 'Internal server error' : 'Invalid request body' });
-  });
+  };
+  app.use(handleError);
 
   return app;
 }

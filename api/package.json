@@ -4,13 +4,13 @@
   "private": true,
   "type": "module",
   "description": "REST API for tracking vehicle repairs, replacements and upgrades",
-  "main": "server.js",
+  "main": "server.ts",
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js",
+    "start": "node server.ts",
+    "dev": "node --watch server.ts",
     "test": "node --test",
     "typecheck": "tsc --noEmit"
   },
