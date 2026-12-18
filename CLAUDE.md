@@ -32,9 +32,13 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 
 - Next.js app in web/ (App Router, TypeScript in strict mode, CSS Modules), dev server on port 3001.
 - Types for Vehicle, Task and the summary live in one file and match the API exactly.
-- Components live in web/components, grouped by feature: shared/, garage/, vehicle/, tasks/.
-  Each component has its own folder with its .tsx and its .module.css (e.g. tasks/TaskCard/).
-  Styles used by several components go in shared/forms/.
+- Pages and their data loading live next to the route: app/<route>/\_components/
+  (e.g. app/vehicles/[id]/\_components/VehicleView.tsx).
+- Reusable components live in web/components, grouped by feature: garage/, vehicle/, tasks/, shared/.
+  A feature folder may import from shared/, but not from another feature.
+- Form fields shared by the add and edit forms live in one component (e.g. tasks/TaskFields).
+- Components and pages import with the @/ alias (e.g. @/lib/api). Files in lib/ import each
+  other with relative paths and the .ts extension, because node:test runs them directly.
 - `npm run typecheck` (tsc --noEmit) must pass before committing.
 - The web app calls the API only through a Next.js rewrite: `/api/*` -> `http://localhost:3000/*`.
 - Garage page (/): list of vehicles and a form to add one.
@@ -60,6 +64,7 @@ In scope:
 
 Out of scope (don't add):
 
+- Any change in behaviour: the app must work exactly as before.
 - Undo, soft delete, history of changes.
 - Changing the mileage rules: a vehicle's mileage still can't decrease.
 - Database, auth, new dependencies.
@@ -72,6 +77,7 @@ Out of scope (don't add):
 - One logical change per commit; never commit to main, work on a branch
 - Don't add dependencies without asking
 - Never commit. Stop after the change and let me review it; I make the commits.
+- When a version is merged, its rules move into the permanent sections and "Current version" describes the next one.
 
 ## Commands
 
