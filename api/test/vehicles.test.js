@@ -2,7 +2,7 @@ import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert';
 import request from 'supertest';
 import { createApp } from '../app.js';
-import { createStore } from '../db/store.js';
+import { createStore } from '../db/store.ts';
 
 const validVehicle = (overrides = {}) => ({
   type: 'car',

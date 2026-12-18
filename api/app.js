@@ -1,5 +1,5 @@
 import express from 'express';
-import { createStore } from './db/store.js';
+import { createStore } from './db/store.ts';
 import { vehiclesRouter } from './routes/vehicles.js';
 import { tasksRouter } from './routes/tasks.js';
 

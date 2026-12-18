@@ -1,22 +1,25 @@
 import { randomUUID } from 'node:crypto';
+import type { Task, TaskPatch, Vehicle, VehiclePatch } from '../types.ts';
+
+export type Store = ReturnType<typeof createStore>;
 
 export function createStore() {
-  const vehicles = new Map();
-  const tasks = new Map(); // taskId -> task
+  const vehicles = new Map<string, Vehicle>();
+  const tasks = new Map<string, Task>(); // taskId -> task
 
-  const copy = (obj) => ({ ...obj });
+  const copy = <T extends object>(obj: T): T => ({ ...obj });
 
   // Merges a patch into a stored object. A null in the patch means "remove this field", so a
   // stored object never holds null. The fixed fields (id, vehicleId) always win, even over a null.
   // Validation (which fields may be null) is the routes' job.
-  function applyPatch(target, patch, fixed) {
+  function applyPatch(target: object, patch: object, fixed: object) {
     Object.assign(target, patch, fixed);
     for (const [field, value] of Object.entries(patch)) {
-      if (value === null && !(field in fixed)) delete target[field];
+      if (value === null && !(field in fixed)) delete (target as Record<string, unknown>)[field];
     }
   }
 
-  function findTask(vehicleId, taskId) {
+  function findTask(vehicleId: string, taskId: string): Task | null {
     const task = tasks.get(taskId);
     return task && task.vehicleId === vehicleId ? task : null;
   }
@@ -24,7 +27,7 @@ export function createStore() {
   // A done task is service history. If it was done at a higher mileage than the vehicle shows, the
   // vehicle has been driven that far, so raise it. Never lowers (past records are allowed), and never
   // writes a non-number. Done here, not in the routes, so a task and its vehicle can't get out of step.
-  function raiseVehicleMileage(task) {
+  function raiseVehicleMileage(task: Task) {
     if (task.status !== 'done') return;
     const { mileageAtCompletion } = task;
     if (typeof mileageAtCompletion !== 'number' || !Number.isFinite(mileageAtCompletion)) return;
@@ -33,29 +36,30 @@ export function createStore() {
   }
 
   return {
-    createVehicle(data) {
+    // data is a validated body with the defaults filled in (mileage).
+    createVehicle(data: Omit<Vehicle, 'id'>): Vehicle {
       const vehicle = { ...data, id: randomUUID() };
       vehicles.set(vehicle.id, vehicle);
       return copy(vehicle);
     },
 
-    listVehicles() {
+    listVehicles(): Vehicle[] {
       return [...vehicles.values()].map(copy);
     },
 
-    getVehicle(id) {
+    getVehicle(id: string): Vehicle | null {
       const vehicle = vehicles.get(id);
       return vehicle ? copy(vehicle) : null;
     },
 
-    updateVehicle(id, patch) {
+    updateVehicle(id: string, patch: VehiclePatch): Vehicle | null {
       const vehicle = vehicles.get(id);
       if (!vehicle) return null;
       applyPatch(vehicle, patch, { id });
       return copy(vehicle);
     },
 
-    deleteVehicle(id) {
+    deleteVehicle(id: string): boolean {
       if (!vehicles.delete(id)) return false;
       for (const [taskId, task] of tasks) {
         if (task.vehicleId === id) tasks.delete(taskId);
@@ -63,7 +67,8 @@ export function createStore() {
       return true;
     },
 
-    createTask(vehicleId, data) {
+    // data is a validated body with the defaults filled in (status, priority).
+    createTask(vehicleId: string, data: Omit<Task, 'id' | 'vehicleId'>): Task | null {
       if (!vehicles.has(vehicleId)) return null;
       const task = { ...data, id: randomUUID(), vehicleId };
       tasks.set(task.id, task);
@@ -71,17 +76,17 @@ export function createStore() {
       return copy(task);
     },
 
-    listTasks(vehicleId) {
+    listTasks(vehicleId: string): Task[] | null {
       if (!vehicles.has(vehicleId)) return null;
       return [...tasks.values()].filter((t) => t.vehicleId === vehicleId).map(copy);
     },
 
-    getTask(vehicleId, taskId) {
+    getTask(vehicleId: string, taskId: string): Task | null {
       const task = findTask(vehicleId, taskId);
       return task ? copy(task) : null;
     },
 
-    updateTask(vehicleId, taskId, patch) {
+    updateTask(vehicleId: string, taskId: string, patch: TaskPatch): Task | null {
       const task = findTask(vehicleId, taskId);
       if (!task) return null;
       applyPatch(task, patch, { id: taskId, vehicleId });
@@ -89,7 +94,7 @@ export function createStore() {
       return copy(task);
     },
 
-    deleteTask(vehicleId, taskId) {
+    deleteTask(vehicleId: string, taskId: string): boolean {
       return findTask(vehicleId, taskId) ? tasks.delete(taskId) : false;
     },
   };

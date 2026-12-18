@@ -1,5 +1,5 @@
 import express from 'express';
-import { validateTask, checkDoneTask } from '../validation.js';
+import { validateTask, checkDoneTask } from '../validation.ts';
 
 // Mounted at /vehicles/:vehicleId/tasks. An unknown vehicle is always a 404, checked before the body.
 export function tasksRouter(store) {

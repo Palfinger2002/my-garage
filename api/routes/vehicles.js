@@ -1,5 +1,5 @@
 import express from 'express';
-import { validateVehicle } from '../validation.js';
+import { validateVehicle } from '../validation.ts';
 
 // Money totals are rounded to 2 decimals, so 0.1 + 0.2 reports 0.3. Only the total is rounded.
 // A task without that cost counts as 0.

@@ -1,6 +1,6 @@
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert';
-import { createStore } from '../db/store.js';
+import { createStore } from '../db/store.ts';
 
 // Store contract (the store does NOT validate input; routes do that):
 //   createVehicle(data)                       -> vehicle
