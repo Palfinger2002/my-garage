@@ -2,11 +2,11 @@
 
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { createVehicle } from '../../../lib/api.ts';
-import { parseOptionalNumber } from '../../../lib/forms.ts';
-import { VEHICLE_TYPES } from '../../../lib/types.ts';
-import ErrorMessage from '../../shared/ErrorMessage/ErrorMessage.tsx';
-import styles from '../../shared/forms/pageForm.module.css';
+import { createVehicle } from '@/lib/api';
+import { parseOptionalNumber } from '@/lib/forms';
+import { VEHICLE_TYPES } from '@/lib/types';
+import ErrorMessage from '@/components/shared/ErrorMessage/ErrorMessage';
+import styles from '@/components/shared/forms/pageForm.module.css';
 
 // The inputs are not marked "required" on purpose: the API validates, and its message is shown.
 // The inputs are uncontrolled, so the form keeps what was typed when the API says no.

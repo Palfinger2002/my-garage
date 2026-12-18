@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import ErrorMessage from '../ErrorMessage/ErrorMessage.tsx';
+import ErrorMessage from '@/components/shared/ErrorMessage/ErrorMessage';
 import styles from './ConfirmDelete.module.css';
 
 interface Props {

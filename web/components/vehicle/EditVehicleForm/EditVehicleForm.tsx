@@ -2,11 +2,11 @@
 
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { updateVehicle } from '../../../lib/api.ts';
-import { parseClearableNumber } from '../../../lib/forms.ts';
-import { VEHICLE_TYPES } from '../../../lib/types.ts';
-import type { Vehicle } from '../../../lib/types.ts';
-import ErrorMessage from '../../shared/ErrorMessage/ErrorMessage.tsx';
+import { updateVehicle } from '@/lib/api';
+import { parseClearableNumber } from '@/lib/forms';
+import { VEHICLE_TYPES } from '@/lib/types';
+import type { Vehicle } from '@/lib/types';
+import ErrorMessage from '@/components/shared/ErrorMessage/ErrorMessage';
 import styles from './EditVehicleForm.module.css';
 
 interface Props {

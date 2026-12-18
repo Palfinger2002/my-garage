@@ -1,14 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { deleteTask, updateTask } from '../../../lib/api.ts';
-import { formatMileage, formatMoney } from '../../../lib/format.ts';
-import { nextStatuses, STATUS_LABELS } from '../../../lib/tasks.ts';
-import type { Task, TaskStatus } from '../../../lib/types.ts';
-import ConfirmDelete from '../../shared/ConfirmDelete/ConfirmDelete.tsx';
-import DoneForm from '../DoneForm/DoneForm.tsx';
-import EditTaskForm from '../EditTaskForm/EditTaskForm.tsx';
-import ErrorMessage from '../../shared/ErrorMessage/ErrorMessage.tsx';
+import { deleteTask, updateTask } from '@/lib/api';
+import { formatMileage, formatMoney } from '@/lib/format';
+import { nextStatuses, STATUS_LABELS } from '@/lib/tasks';
+import type { Task, TaskStatus } from '@/lib/types';
+import ConfirmDelete from '@/components/shared/ConfirmDelete/ConfirmDelete';
+import DoneForm from '@/components/tasks/DoneForm/DoneForm';
+import EditTaskForm from '@/components/tasks/EditTaskForm/EditTaskForm';
+import ErrorMessage from '@/components/shared/ErrorMessage/ErrorMessage';
 import styles from './TaskCard.module.css';
 
 interface Props {
