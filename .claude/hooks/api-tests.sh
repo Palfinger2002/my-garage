@@ -1,0 +1,22 @@
+#!/bin/bash
+# PostToolUse hook (Edit/Write): after Claude edits a file in api/, run the API tests.
+# Take the path of the edited file out of the JSON on stdin.
+file=$(jq -r '.tool_input.file_path // ""')
+
+# Only files inside api/ matter; for any other file, do nothing.
+case "$file" in
+  "$CLAUDE_PROJECT_DIR"/api/*) ;;
+  *) exit 0 ;;
+esac
+
+# Run the tests from the api folder and keep all their output.
+cd "$CLAUDE_PROJECT_DIR/api" || exit 0
+if ! output=$(npm test --silent 2>&1); then
+  # Failed: exit code 2 sends the failures (stderr) to Claude so it can fix them.
+  echo "API tests failed after editing $file:" >&2
+  echo "$output" >&2
+  exit 2
+fi
+
+# Tests passed: stay quiet.
+exit 0
