@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { updateTask } from '@/lib/api';
-import { clearableText, parseClearableNumber } from '@/lib/forms';
+import { clearableText, dateInputValue, parseClearableNumber } from '@/lib/forms';
 import { TASK_CATEGORIES, TASK_PRIORITIES } from '@/lib/types';
 import type { Task, TaskPatch } from '@/lib/types';
 import ErrorMessage from '@/components/shared/ErrorMessage/ErrorMessage';
+import TaskFields from '@/components/tasks/TaskFields/TaskFields';
 // The compact form style for forms inside a task card (shared with the done form).
 import styles from '@/components/shared/forms/cardForm.module.css';
 
@@ -25,7 +26,7 @@ export default function EditTaskForm({ task, onSaved, onCancel }: Props) {
 
   // A date input only holds YYYY-MM-DD. completedAt may be a full timestamp (sent to the API
   // directly), so it is only sent when the date was changed; otherwise the time would be lost.
-  const completedDate = task.completedAt?.slice(0, 10) ?? '';
+  const completedDate = dateInputValue(task.completedAt);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -55,55 +56,7 @@ export default function EditTaskForm({ task, onSaved, onCancel }: Props) {
 
   return (
     <form className={styles.form} onSubmit={handleSubmit}>
-      <label className={styles.field}>
-        Title
-        <input name="title" type="text" defaultValue={task.title} />
-      </label>
-      <label className={styles.field}>
-        Category
-        <select name="category" defaultValue={task.category}>
-          {TASK_CATEGORIES.map((category) => (
-            <option key={category} value={category}>
-              {category}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className={styles.field}>
-        Priority
-        <select name="priority" defaultValue={task.priority}>
-          {TASK_PRIORITIES.map((priority) => (
-            <option key={priority} value={priority}>
-              {priority}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className={styles.field}>
-        Estimated cost, ₴ (optional)
-        <input name="estimatedCost" type="text" inputMode="decimal" defaultValue={task.estimatedCost ?? ''} />
-      </label>
-      <label className={styles.field}>
-        Actual cost, ₴ (optional)
-        <input name="actualCost" type="text" inputMode="decimal" defaultValue={task.actualCost ?? ''} />
-      </label>
-      <label className={styles.field}>
-        Completed on (optional)
-        <input name="completedAt" type="date" defaultValue={completedDate} />
-      </label>
-      <label className={styles.field}>
-        Mileage at completion, km (optional)
-        <input
-          name="mileageAtCompletion"
-          type="text"
-          inputMode="decimal"
-          defaultValue={task.mileageAtCompletion ?? ''}
-        />
-      </label>
-      <label className={styles.field}>
-        Notes (optional)
-        <textarea name="notes" rows={3} defaultValue={task.notes ?? ''} />
-      </label>
+      <TaskFields task={task} fieldClassName={styles.field} />
 
       <ErrorMessage message={error} />
 

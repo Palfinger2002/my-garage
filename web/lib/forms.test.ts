@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearableText, parseClearableNumber, parseOptionalNumber } from './forms.ts';
+import { clearableText, dateInputValue, parseClearableNumber, parseOptionalNumber } from './forms.ts';
 
 describe('parseOptionalNumber', () => {
   it('returns undefined for an empty string, so the field is left out of the request', () => {
@@ -99,5 +99,21 @@ describe('clearableText', () => {
 
   it('returns the text trimmed', () => {
     assert.equal(clearableText('  synthetic 5W-30 '), 'synthetic 5W-30');
+  });
+});
+
+// A date input only holds YYYY-MM-DD. The edit task form shows this value and compares it on save,
+// so both places must get the same text.
+describe('dateInputValue', () => {
+  it('returns an empty string when there is no date', () => {
+    assert.equal(dateInputValue(undefined), '');
+  });
+
+  it('keeps a YYYY-MM-DD date as it is', () => {
+    assert.equal(dateInputValue('2026-03-14'), '2026-03-14');
+  });
+
+  it('keeps only the date part of a full timestamp', () => {
+    assert.equal(dateInputValue('2026-03-14T09:30:00.000Z'), '2026-03-14');
   });
 });

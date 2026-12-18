@@ -6,6 +6,7 @@ import { createTask } from '@/lib/api';
 import { parseOptionalNumber } from '@/lib/forms';
 import { TASK_CATEGORIES, TASK_PRIORITIES } from '@/lib/types';
 import ErrorMessage from '@/components/shared/ErrorMessage/ErrorMessage';
+import TaskFields from '@/components/tasks/TaskFields/TaskFields';
 // The page form style (shared with the add vehicle form).
 import styles from '@/components/shared/forms/pageForm.module.css';
 
@@ -44,39 +45,7 @@ export default function AddTaskForm({ vehicleId, onCreated }: { vehicleId: strin
     <form className={styles.form} onSubmit={handleSubmit}>
       <h2 className={styles.heading}>Add a task</h2>
 
-      <label className={styles.field}>
-        Title
-        <input name="title" type="text" placeholder="Change oil" />
-      </label>
-      <label className={styles.field}>
-        Category
-        <select name="category" defaultValue={TASK_CATEGORIES[0]}>
-          {TASK_CATEGORIES.map((category) => (
-            <option key={category} value={category}>
-              {category}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className={styles.field}>
-        Priority
-        <select name="priority" defaultValue="medium">
-          {TASK_PRIORITIES.map((priority) => (
-            <option key={priority} value={priority}>
-              {priority}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className={styles.field}>
-        Estimated cost, ₴ (optional)
-        {/* Text, not number: a number input can drop "12,5" before parseOptionalNumber sees it. */}
-        <input name="estimatedCost" type="text" inputMode="decimal" placeholder="80,00" />
-      </label>
-      <label className={styles.field}>
-        Notes (optional)
-        <textarea name="notes" rows={3} />
-      </label>
+      <TaskFields fieldClassName={styles.field} />
 
       <ErrorMessage message={error} />
 
