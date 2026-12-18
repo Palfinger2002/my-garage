@@ -7,6 +7,7 @@ import { parseClearableNumber } from '@/lib/forms';
 import { VEHICLE_TYPES } from '@/lib/types';
 import type { Vehicle } from '@/lib/types';
 import ErrorMessage from '@/components/shared/ErrorMessage/ErrorMessage';
+import VehicleFields from '@/components/vehicle/VehicleFields/VehicleFields';
 import styles from './EditVehicleForm.module.css';
 
 interface Props {
@@ -52,36 +53,7 @@ export default function EditVehicleForm({ vehicle, onSaved, onCancel }: Props) {
     <form className={styles.form} onSubmit={handleSubmit}>
       <h2 className={styles.heading}>Edit vehicle</h2>
 
-      <label className={styles.field}>
-        Type
-        <select name="type" defaultValue={vehicle.type}>
-          {VEHICLE_TYPES.map((type) => (
-            <option key={type} value={type}>
-              {type}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className={styles.field}>
-        Name
-        <input name="name" type="text" defaultValue={vehicle.name} />
-      </label>
-      <label className={styles.field}>
-        Make
-        <input name="make" type="text" defaultValue={vehicle.make} />
-      </label>
-      <label className={styles.field}>
-        Model
-        <input name="model" type="text" defaultValue={vehicle.model} />
-      </label>
-      <label className={styles.field}>
-        Year (optional)
-        <input name="year" type="text" inputMode="numeric" defaultValue={vehicle.year ?? ''} />
-      </label>
-      <label className={styles.field}>
-        Mileage, km
-        <input name="mileage" type="text" inputMode="numeric" defaultValue={vehicle.mileage} />
-      </label>
+      <VehicleFields vehicle={vehicle} fieldClassName={styles.field} />
 
       <ErrorMessage message={error} />
 
