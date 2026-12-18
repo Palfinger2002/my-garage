@@ -3,14 +3,24 @@ import assert from 'node:assert';
 import request from 'supertest';
 import { createApp } from '../app.ts';
 import { createStore } from '../db/store.ts';
+import type { Express } from 'express';
+import type { Response } from 'supertest';
+import type { Store } from '../db/store.ts';
+import type { Task, Vehicle } from '../types.ts';
 
-const validVehicle = (overrides = {}) => ({
-  type: 'car',
-  name: 'Daily',
-  make: 'Toyota',
-  model: 'Corolla',
-  ...overrides,
-});
+// Request bodies may hold invalid values on purpose, so their overrides are loose.
+type Body = Record<string, unknown>;
+
+// Given straight to the store, which fills no defaults: these vehicles have no mileage, as before.
+// The cast says it is store data anyway.
+const validVehicle = (overrides: Partial<Vehicle> = {}) =>
+  ({
+    type: 'car',
+    name: 'Daily',
+    make: 'Toyota',
+    model: 'Corolla',
+    ...overrides,
+  }) as Omit<Vehicle, 'id'>;
 
 const validTask = (overrides = {}) => ({
   title: 'Change oil',
@@ -25,9 +35,9 @@ const validTask = (overrides = {}) => ({
   ...overrides,
 });
 
-let app;
-let store;
-let vehicle;
+let app: Express;
+let store: Store;
+let vehicle: Vehicle;
 beforeEach(() => {
   store = createStore();
   app = createApp(store);
@@ -35,15 +45,15 @@ beforeEach(() => {
 });
 
 const tasksUrl = (vehicleId = vehicle.id) => `/vehicles/${vehicleId}/tasks`;
-const taskUrl = (taskId, vehicleId = vehicle.id) => `${tasksUrl(vehicleId)}/${taskId}`;
+const taskUrl = (taskId: string, vehicleId = vehicle.id) => `${tasksUrl(vehicleId)}/${taskId}`;
 
-const assertError = (res, status) => {
+const assertError = (res: Response, status: number) => {
   assert.strictEqual(res.status, status);
   assert.strictEqual(typeof res.body.error, 'string');
   assert.ok(res.body.error.length > 0);
 };
 
-const createTask = async (overrides, vehicleId = vehicle.id) => {
+const createTask = async (overrides?: Body, vehicleId = vehicle.id): Promise<Task> => {
   const res = await request(app).post(tasksUrl(vehicleId)).send(validTask(overrides));
   assert.strictEqual(res.status, 201);
   return res.body;
@@ -359,8 +369,8 @@ describe('PATCH /vehicles/:id/tasks/:taskId', () => {
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.body.status, 'in_progress');
     assert.strictEqual(res.body.priority, 'high');
-    assert.strictEqual(store.getTask(vehicle.id, t.id).status, 'in_progress');
-    assert.strictEqual(store.getTask(vehicle.id, t.id).priority, 'high');
+    assert.strictEqual(store.getTask(vehicle.id, t.id)!.status, 'in_progress');
+    assert.strictEqual(store.getTask(vehicle.id, t.id)!.priority, 'high');
   });
 
   test('validates only the fields that were sent (required fields are not demanded)', async () => {
@@ -389,7 +399,7 @@ describe('PATCH /vehicles/:id/tasks/:taskId', () => {
 
       assert.strictEqual(res.status, 200, status);
       assert.strictEqual(res.body.status, status);
-      assert.strictEqual(store.getTask(vehicle.id, t.id).status, status);
+      assert.strictEqual(store.getTask(vehicle.id, t.id)!.status, status);
     }
   });
 
@@ -608,7 +618,7 @@ describe('PATCH /vehicles/:id/tasks/:taskId', () => {
   });
 
   describe('null removes an optional field', () => {
-    const CLEARABLE = ['estimatedCost', 'actualCost', 'completedAt', 'mileageAtCompletion', 'notes'];
+    const CLEARABLE = ['estimatedCost', 'actualCost', 'completedAt', 'mileageAtCompletion', 'notes'] as const;
 
     for (const field of CLEARABLE) {
       test(`{ ${field}: null } -> 200, ${field} is gone from the response and the store`, async () => {
@@ -800,7 +810,7 @@ describe('DELETE /vehicles/:id/tasks/:taskId', () => {
 });
 
 describe('unknown vehicle returns 404 { error } on every task endpoint', () => {
-  const real = () => store.createTask(vehicle.id, { title: 'T', category: 'repair', status: 'planned', priority: 'low' });
+  const real = () => store.createTask(vehicle.id, { title: 'T', category: 'repair', status: 'planned', priority: 'low' })!;
 
   test('POST', async () => {
     assertError(await request(app).post(tasksUrl('missing')).send(validTask()), 404);
@@ -841,8 +851,8 @@ describe('unknown vehicle returns 404 { error } on every task endpoint', () => {
 });
 
 describe('tasks are scoped to their own vehicle', () => {
-  let other;
-  let taskOfOther;
+  let other: Vehicle;
+  let taskOfOther: Task;
   beforeEach(async () => {
     other = store.createVehicle(validVehicle({ name: 'Other' }));
     taskOfOther = await createTask({ title: 'Task of other' }, other.id);
@@ -890,12 +900,12 @@ describe('deleting a vehicle removes its tasks, not other vehicles\' tasks', () 
 });
 
 describe('saving a task as done raises the vehicle mileage', () => {
-  let car;
+  let car: Vehicle;
   beforeEach(() => {
     car = store.createVehicle(validVehicle({ mileage: 120000 }));
   });
-  const post = (overrides) => request(app).post(tasksUrl(car.id)).send(validTask(overrides));
-  const patch = (taskId, body) => request(app).patch(taskUrl(taskId, car.id)).send(body);
+  const post = (overrides?: Body) => request(app).post(tasksUrl(car.id)).send(validTask(overrides));
+  const patch = (taskId: string, body: Body) => request(app).patch(taskUrl(taskId, car.id)).send(body);
   const mileage = async () => (await request(app).get(`/vehicles/${car.id}`)).body.mileage;
 
   test('POST done above the vehicle mileage raises it (seen via GET /vehicles/:id)', async () => {
@@ -966,7 +976,7 @@ describe('saving a task as done raises the vehicle mileage', () => {
 
     await post({ status: 'done', mileageAtCompletion: 125000 });
 
-    assert.strictEqual(store.getVehicle(other.id).mileage, 7);
+    assert.strictEqual(store.getVehicle(other.id)!.mileage, 7);
   });
 
   test('a rejected done task (400) does not raise the vehicle mileage', async () => {

@@ -3,6 +3,13 @@ import assert from 'node:assert';
 import request from 'supertest';
 import { createApp } from '../app.ts';
 import { createStore } from '../db/store.ts';
+import type { Express } from 'express';
+import type { Response } from 'supertest';
+import type { Store } from '../db/store.ts';
+import type { Summary, Vehicle } from '../types.ts';
+
+// Request bodies may hold invalid values on purpose, so their overrides are loose.
+type Body = Record<string, unknown>;
 
 const validVehicle = (overrides = {}) => ({
   type: 'car',
@@ -14,20 +21,20 @@ const validVehicle = (overrides = {}) => ({
   ...overrides,
 });
 
-let app;
-let store;
+let app: Express;
+let store: Store;
 beforeEach(() => {
   store = createStore();
   app = createApp(store);
 });
 
-const assertError = (res, status) => {
+const assertError = (res: Response, status: number) => {
   assert.strictEqual(res.status, status);
   assert.strictEqual(typeof res.body.error, 'string');
   assert.ok(res.body.error.length > 0);
 };
 
-const createVehicle = async (overrides) => {
+const createVehicle = async (overrides?: Body): Promise<Vehicle> => {
   const res = await request(app).post('/vehicles').send(validVehicle(overrides));
   assert.strictEqual(res.status, 201);
   return res.body;
@@ -231,7 +238,7 @@ describe('PATCH /vehicles/:id', () => {
 
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.body.mileage, 120000);
-    assert.strictEqual(store.getVehicle(v.id).mileage, 120000);
+    assert.strictEqual(store.getVehicle(v.id)!.mileage, 120000);
   });
 
   test('keeps an explicit mileage of 0 when other fields are patched', async () => {
@@ -361,7 +368,7 @@ describe('PATCH /vehicles/:id', () => {
       const v = await createVehicle({ mileage: 120000 });
 
       assertError(await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 0 }), 400);
-      assert.strictEqual(store.getVehicle(v.id).mileage, 120000);
+      assert.strictEqual(store.getVehicle(v.id)!.mileage, 120000);
     });
 
     test('the same mileage is allowed', async () => {
@@ -380,7 +387,7 @@ describe('PATCH /vehicles/:id', () => {
       const res = await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 130000 });
 
       assert.strictEqual(res.status, 200);
-      assert.strictEqual(store.getVehicle(v.id).mileage, 130000);
+      assert.strictEqual(store.getVehicle(v.id)!.mileage, 130000);
     });
 
     test('a lower mileage is rejected against the current value, not the original one', async () => {
@@ -388,7 +395,7 @@ describe('PATCH /vehicles/:id', () => {
       await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 200 });
 
       assertError(await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 150 }), 400);
-      assert.strictEqual(store.getVehicle(v.id).mileage, 200);
+      assert.strictEqual(store.getVehicle(v.id)!.mileage, 200);
     });
 
     test('a patch with a lower mileage and other valid fields applies none of them', async () => {
@@ -524,7 +531,7 @@ describe('DELETE /vehicles/:id', () => {
 });
 
 describe('GET /vehicles/:id/summary', () => {
-  let car;
+  let car: Vehicle;
   beforeEach(async () => {
     car = await createVehicle();
   });
@@ -536,9 +543,9 @@ describe('GET /vehicles/:id/summary', () => {
     assert.strictEqual(res.status, 201);
     return res.body;
   };
-  const addDone = (overrides) =>
+  const addDone = (overrides?: Body) =>
     addTask({ status: 'done', completedAt: '2026-12-01', mileageAtCompletion: 1000, ...overrides });
-  const assertSummary = async (expected, vehicleId = car.id) => {
+  const assertSummary = async (expected: Summary, vehicleId = car.id) => {
     const res = await request(app).get(`/vehicles/${vehicleId}/summary`);
     assert.strictEqual(res.status, 200);
     assert.deepStrictEqual(res.body, expected);

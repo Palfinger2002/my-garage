@@ -11,7 +11,7 @@
   "scripts": {
     "start": "node server.ts",
     "dev": "node --watch server.ts",
-    "test": "node --test",
+    "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit"
   },
   "license": "ISC",
