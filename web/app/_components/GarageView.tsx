@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { listVehicles } from '@/lib/api';
 import type { Vehicle } from '@/lib/types';
-import AddVehicleForm from '@/components/garage/AddVehicleForm/AddVehicleForm';
+import AddVehicleForm from '@/components/vehicle/AddVehicleForm/AddVehicleForm';
 import ErrorMessage from '@/components/shared/ErrorMessage/ErrorMessage';
 import VehicleList from '@/components/garage/VehicleList/VehicleList';
 
