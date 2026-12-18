@@ -1,4 +1,4 @@
-import GarageView from '@/components/garage/GarageView/GarageView';
+import GarageView from './_components/GarageView';
 import styles from './page.module.css';
 
 // Server component: only the static shell. The data is loaded in the browser by GarageView.
