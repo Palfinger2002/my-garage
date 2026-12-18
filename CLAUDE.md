@@ -5,7 +5,7 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 
 ## Structure
 
-- `api/` — Express REST API, in-memory store first (api/db/store.js), tests with node:test + supertest
+- `api/` — Express REST API, TypeScript, tests with node:test + supertest
 - `web/` — Next.js frontend (v3), runs on port 3001
 
 ## Domain
@@ -49,20 +49,21 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Tests: pure helpers (grouping tasks by status, formatting money) with node:test.
   The UI is checked by hand.
 
-## Current version: Claude Code hooks.
+## Current version: API in TypeScript.
 
 In scope:
 
-- Project hooks in `.claude/settings.json`, with their scripts in .claude/hooks/:
-  - Before Claude runs git commit or git push: block it and say that the user commits.
-  - After Claude edits a file in web/: run the web typecheck; if it fails, show the errors to Claude.
-  - After Claude edits a file in api/: run the API tests, if they fail, show the failures to Claude.
-- Scripts are short and commented, so the user can read every line.
+- Convert api/ from JavaScript (CommonJS) to TypeScript in strict mode with ES modules,
+  run directly by Node (type stripping), the same way as web/. No build step.
+- Convert the tests too: same tests and same assertions, so the count stays 318.
+- Add `npm run typecheck` (tsc --noEmit) to api/. CI runs it, and the api hook runs it with the tests.
+- Types for Vehicle, Task and Summary live in one file in api/.
 
 Out of scope (don't add):
 
-- Any change to the app code in api/ or web/.
-- Changes to .claude/settings.local.json.
+- Any change in behaviour: every request gets the same response as before.
+- Zod, a database, a shared package with web/.
+- Dependencies other than the dev dependencies typescript, @types/node, @types/express, @types/supertest.
 
 ## Rules
 
