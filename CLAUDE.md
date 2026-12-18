@@ -49,17 +49,20 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Tests: pure helpers (grouping tasks by status, formatting money) with node:test.
   The UI is checked by hand.
 
-## Current version: web structure refactor
+## Current version: Claude Code hooks.
 
 In scope:
 
-- Make the code follow the "Web app" rules: page views in app/<route>/\_components/,
-  @/ imports, shared TaskFields and VehicleFields.
+- Project hooks in `.claude/settings.json`, with their scripts in .claude/hooks/:
+  - Before Claude runs git commit or git push: block it and say that the user commits.
+  - After Claude edits a file in web/: run the web typecheck; if it fails, show the errors to Claude.
+  - After Claude edits a file in api/: run the API tests, if they fail, show the failures to Claude.
+- Scripts are short and commented, so the user can read every line.
 
 Out of scope (don't add):
 
-- Any change in behaviour: users see and send exactly the same things as before.
-- API changes, new features, new dependencies.
+- Any change to the app code in api/ or web/.
+- Changes to .claude/settings.local.json.
 
 ## Rules
 
