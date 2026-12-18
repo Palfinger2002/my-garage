@@ -49,25 +49,17 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Tests: pure helpers (grouping tasks by status, formatting money) with node:test.
   The UI is checked by hand.
 
-## Current version: v3.2 (edit and delete)
+## Current version: web structure refactor
 
 In scope:
 
-- API: PATCH accepts null for optional fields (vehicle: year; task: estimatedCost,
-  actualCost, completedAt, mileageAtCompletion, notes) and removes that field.
-  Required fields can't be null. The done rule is checked after the change, as before.
-- Web: edit and delete a task on its card; edit and delete a vehicle on its page.
-- Deleting asks for confirmation on the page (no browser dialogs). Deleting a vehicle
-  says how many tasks will be deleted with it, then goes back to the garage.
-- Edit forms are prefilled with the current values. Clearing an optional field removes it.
-- All new UI text is in English.
+- Make the code follow the "Web app" rules: page views in app/<route>/\_components/,
+  @/ imports, shared TaskFields and VehicleFields.
 
 Out of scope (don't add):
 
-- Any change in behaviour: the app must work exactly as before.
-- Undo, soft delete, history of changes.
-- Changing the mileage rules: a vehicle's mileage still can't decrease.
-- Database, auth, new dependencies.
+- Any change in behaviour: users see and send exactly the same things as before.
+- API changes, new features, new dependencies.
 
 ## Rules
 
