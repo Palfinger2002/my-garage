@@ -8,7 +8,8 @@ import type { Task, Vehicle } from '../types.ts';
 type VehicleData = Omit<Vehicle, 'id'>;
 type TaskData = Omit<Task, 'id' | 'vehicleId'>;
 
-// Store contract (the store does NOT validate input; routes do that):
+// Store contract (the store does NOT validate input; routes do that).
+// Every method is async: it returns a Promise of the result shown here.
 //   createVehicle(data)                       -> vehicle
 //   listVehicles()                            -> vehicle[]
 //   getVehicle(id)                            -> vehicle | null

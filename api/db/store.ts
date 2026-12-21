@@ -37,29 +37,29 @@ export function createStore() {
 
   return {
     // data is a validated body with the defaults filled in (mileage).
-    createVehicle(data: Omit<Vehicle, 'id'>): Vehicle {
+    async createVehicle(data: Omit<Vehicle, 'id'>): Promise<Vehicle> {
       const vehicle = { ...data, id: randomUUID() };
       vehicles.set(vehicle.id, vehicle);
       return copy(vehicle);
     },
 
-    listVehicles(): Vehicle[] {
+    async listVehicles(): Promise<Vehicle[]> {
       return [...vehicles.values()].map(copy);
     },
 
-    getVehicle(id: string): Vehicle | null {
+    async getVehicle(id: string): Promise<Vehicle | null> {
       const vehicle = vehicles.get(id);
       return vehicle ? copy(vehicle) : null;
     },
 
-    updateVehicle(id: string, patch: VehiclePatch): Vehicle | null {
+    async updateVehicle(id: string, patch: VehiclePatch): Promise<Vehicle | null> {
       const vehicle = vehicles.get(id);
       if (!vehicle) return null;
       applyPatch(vehicle, patch, { id });
       return copy(vehicle);
     },
 
-    deleteVehicle(id: string): boolean {
+    async deleteVehicle(id: string): Promise<boolean> {
       if (!vehicles.delete(id)) return false;
       for (const [taskId, task] of tasks) {
         if (task.vehicleId === id) tasks.delete(taskId);
@@ -68,7 +68,7 @@ export function createStore() {
     },
 
     // data is a validated body with the defaults filled in (status, priority).
-    createTask(vehicleId: string, data: Omit<Task, 'id' | 'vehicleId'>): Task | null {
+    async createTask(vehicleId: string, data: Omit<Task, 'id' | 'vehicleId'>): Promise<Task | null> {
       if (!vehicles.has(vehicleId)) return null;
       const task = { ...data, id: randomUUID(), vehicleId };
       tasks.set(task.id, task);
@@ -76,17 +76,17 @@ export function createStore() {
       return copy(task);
     },
 
-    listTasks(vehicleId: string): Task[] | null {
+    async listTasks(vehicleId: string): Promise<Task[] | null> {
       if (!vehicles.has(vehicleId)) return null;
       return [...tasks.values()].filter((t) => t.vehicleId === vehicleId).map(copy);
     },
 
-    getTask(vehicleId: string, taskId: string): Task | null {
+    async getTask(vehicleId: string, taskId: string): Promise<Task | null> {
       const task = findTask(vehicleId, taskId);
       return task ? copy(task) : null;
     },
 
-    updateTask(vehicleId: string, taskId: string, patch: TaskPatch): Task | null {
+    async updateTask(vehicleId: string, taskId: string, patch: TaskPatch): Promise<Task | null> {
       const task = findTask(vehicleId, taskId);
       if (!task) return null;
       applyPatch(task, patch, { id: taskId, vehicleId });
@@ -94,7 +94,7 @@ export function createStore() {
       return copy(task);
     },
 
-    deleteTask(vehicleId: string, taskId: string): boolean {
+    async deleteTask(vehicleId: string, taskId: string): Promise<boolean> {
       return findTask(vehicleId, taskId) ? tasks.delete(taskId) : false;
     },
   };

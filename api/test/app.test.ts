@@ -14,7 +14,7 @@ test('unknown route returns 404 with { error }', async () => {
 
 describe('a store error returns 500 { error } and is logged', () => {
   const boom = new Error('boom');
-  const fail = () => {
+  const fail = async () => {
     throw boom;
   };
 
