@@ -67,7 +67,7 @@ Out of scope (don't add):
 
 ## Rules
 
-- All data access goes through api/db/store.js
+- All data access goes through api/db/store.ts
 - Every endpoint: validate input (400 with { error }), 404 for unknown ids
 - Write tests first; `npm test` must be green before committing
 - One logical change per commit; never commit to main, work on a branch
