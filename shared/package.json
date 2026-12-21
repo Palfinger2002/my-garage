@@ -1,0 +1,17 @@
+{
+  "name": "@my-garage/shared",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zod schemas and types shared by the API and the web app",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "exports": {
+    ".": "./schemas.ts",
+    "./options": "./options.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

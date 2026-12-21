@@ -1,11 +1,11 @@
 #!/bin/bash
-# PostToolUse hook (Edit/Write): after Claude edits a file in api/, run the API typecheck and tests.
+# PostToolUse hook (Edit/Write): after Claude edits a file in api/ or shared/, run the API typecheck and tests.
 # Take the path of the edited file out of the JSON on stdin.
 file=$(jq -r '.tool_input.file_path // ""')
 
-# Only files inside api/ matter; for any other file, do nothing.
+# Only files inside api/ and shared/ (the API uses its schemas) matter; for any other file, do nothing.
 case "$file" in
-  "$CLAUDE_PROJECT_DIR"/api/*) ;;
+  "$CLAUDE_PROJECT_DIR"/api/*|"$CLAUDE_PROJECT_DIR"/shared/*) ;;
   *) exit 0 ;;
 esac
 

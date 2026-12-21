@@ -4,25 +4,29 @@ Personal app to track repairs, replacements and upgrades for my car, scooter and
 
 Each vehicle has tasks (repair, replace, upgrade, maintenance). A task marked `done` is the service history; there is no separate history entity.
 
-The project has two apps: the REST API in `api/` and a Next.js web frontend in `web/`.
+The project has two apps: the REST API in `api/` and a Next.js web frontend in `web/`. Both use the Zod schemas and types in `shared/`, which describe every field once.
 
 > **Data is kept in memory and is lost when the API restarts.**
 
 ## Getting started
 
-The API needs Node.js 20 or newer. The web app needs Node.js 22.18 or newer (its tests run TypeScript files directly with Node).
+Needs Node.js 22.18 or newer (Node runs the TypeScript files directly).
+
+Install the packages once, from the project root. It covers `api/`, `web/` and `shared/` (npm workspaces):
+
+```sh
+npm install
+```
 
 Start the API first, then the web app, each in its own terminal:
 
 ```sh
 cd api
-npm install
 npm run dev     # API with auto-reload on http://localhost:3000
 ```
 
 ```sh
 cd web
-npm install
 npm run dev     # web app on http://localhost:3001
 ```
 
@@ -31,9 +35,10 @@ Then open http://localhost:3001.
 ### API scripts (in `api/`)
 
 ```sh
-npm run dev     # start with auto-reload
-npm start       # start without auto-reload
-npm test        # run the tests
+npm run dev        # start with auto-reload
+npm start          # start without auto-reload
+npm test           # run the tests, including the ones for the shared schemas
+npm run typecheck  # tsc --noEmit
 ```
 
 Set `PORT` to use a different port, e.g. `PORT=4000 npm start`. The web app always forwards to port 3000 (set in `web/next.config.ts`), so keep the default when you use it.
@@ -53,9 +58,9 @@ npm run typecheck  # generate Next.js route types, then tsc --noEmit
 The browser only calls the web app: requests to `/api/...` are forwarded to the API on port 3000.
 
 - **Garage** (`/`): lists your vehicles and adds new ones.
-- **Vehicle** (`/vehicles/:id`): vehicle details, money spent and planned, and tasks in three columns (Planned, In progress, Done). You can add a task and move it to another status. Moving it to Done asks for the date, the mileage and, optionally, the actual cost.
+- **Vehicle** (`/vehicles/:id`): vehicle details, money spent and planned, and tasks in three columns (Planned, In progress, Done). You can edit or delete the vehicle (deleting it also deletes its tasks), and add, edit or delete a task or move it to another status. Moving it to Done asks for the date, the mileage and, optionally, the actual cost.
 
-Money is shown in hryvnias and distances in kilometres. The web app can't edit or delete vehicles or tasks; use the API for that.
+Money is shown in hryvnias and distances in kilometres.
 
 ## Endpoints
 

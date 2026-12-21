@@ -1,11 +1,11 @@
 #!/bin/bash
-# PostToolUse hook (Edit/Write): after Claude edits a file in web/, run the web typecheck.
+# PostToolUse hook (Edit/Write): after Claude edits a file in web/ or shared/, run the web typecheck.
 # Take the path of the edited file out of the JSON on stdin.
 file=$(jq -r '.tool_input.file_path // ""')
 
-# Only files inside web/ matter; for any other file, do nothing.
+# Only files inside web/ and shared/ (the web app uses its types) matter; for any other file, do nothing.
 case "$file" in
-  "$CLAUDE_PROJECT_DIR"/web/*) ;;
+  "$CLAUDE_PROJECT_DIR"/web/*|"$CLAUDE_PROJECT_DIR"/shared/*) ;;
   *) exit 0 ;;
 esac
 
