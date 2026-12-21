@@ -10,19 +10,23 @@ The project has two apps: the REST API in `api/` and a Next.js web frontend in `
 
 ## Getting started
 
-The API needs Node.js 20 or newer. The web app needs Node.js 22.18 or newer (its tests run TypeScript files directly with Node).
+Needs Node.js 22.18 or newer (Node runs the TypeScript files directly).
+
+Install the packages once, from the project root. It covers both apps (npm workspaces):
+
+```sh
+npm install
+```
 
 Start the API first, then the web app, each in its own terminal:
 
 ```sh
 cd api
-npm install
 npm run dev     # API with auto-reload on http://localhost:3000
 ```
 
 ```sh
 cd web
-npm install
 npm run dev     # web app on http://localhost:3001
 ```
 

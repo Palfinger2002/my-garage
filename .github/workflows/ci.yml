@@ -20,8 +20,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: api/package-lock.json
+          cache-dependency-path: package-lock.json
+      # One lockfile for the whole repo, so packages are installed from the root.
       - run: npm ci
+        working-directory: .
       - run: npm test
       - run: npm run typecheck
 
@@ -36,8 +38,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: package-lock.json
+      # One lockfile for the whole repo, so packages are installed from the root.
       - run: npm ci
+        working-directory: .
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
