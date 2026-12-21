@@ -7,6 +7,8 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 
 - `api/` — Express REST API, TypeScript, tests with node:test + supertest
 - `web/` — Next.js frontend (v3), runs on port 3001
+- `shared/` — Zod schemas and types used by both apps, imported as `@my-garage/shared`. No build step.
+- The three folders are npm workspaces: one `package-lock.json` and one `node_modules`, at the root.
 
 ## Domain
 
@@ -31,11 +33,13 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 ## Web app
 
 - Next.js app in web/ (App Router, TypeScript in strict mode, CSS Modules), dev server on port 3001.
-- Types for Vehicle, Task and the summary live in one file and match the API exactly.
+- Types for Vehicle, Task and the summary come from `shared/schemas.ts`. `web/lib/types.ts` only re-exports them.
+- Import only types from `@my-garage/shared` in web/ (a normal import sends Zod to the browser). The lists for
+  selects come from `@my-garage/shared/options`.
 - Pages and their data loading live next to the route: app/<route>/\_components/
   (e.g. app/vehicles/[id]/\_components/VehicleView.tsx).
 - Reusable components live in web/components, grouped by feature: garage/, vehicle/, tasks/, shared/.
-  A feature folder may import from shared/, but not from another feature.
+  A feature folder may import from components/shared/, but not from another feature.
 - Form fields shared by the add and edit forms live in one component (e.g. tasks/TaskFields).
 - Components and pages import with the @/ alias (e.g. @/lib/api). Files in lib/ import each
   other with relative paths and the .ts extension, because node:test runs them directly.
@@ -83,6 +87,7 @@ Out of scope:
 
 ## Commands
 
+- `npm install` — install packages for all folders (run in the project root, not in api/ or web/)
 - `cd api && npm test` — run tests
 - `cd api && npm run dev` — start API
 - `cd web && npm run dev` - start the web app on http://localhost:3001 (start the API first)
