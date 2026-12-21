@@ -54,22 +54,6 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Tests: pure helpers (grouping tasks by status, formatting money) with node:test.
   The UI is checked by hand.
 
-## Current version: async store.
-
-In scope:
-
-- Data stays in memory; only the store interface becomes async.
-- Store methods keep their names, arguments and results (null, false); they only return a Promise.
-- An error in an async route reaches the same error handler and gives the same 500 response.
-- Tests switch to await, but their names and assertions don't change.
-
-Out of scope:
-
-- Any change in API behaviour: status codes, error texts, responses.
-- A database, Prisma, Docker (that is the next step).
-- A service layer.
-- New dependencies.
-
 ## Rules
 
 - All data access goes through api/db/store.ts
@@ -81,6 +65,8 @@ Out of scope:
 - When a version is merged, its rules move into the permanent sections and "Current version" describes the next one.
 - `npm run typecheck` must pass in api/ and web/ before comitting; CI and the hooks run it.
 - Errors messages are locked by tests in api/test/validation.test.ts; don't change them unless asked.
+- Methods store `async`, always write `await`: TypeScript can't catch every pass.
+- `try/catch` in routes doesn't need: Express 5 transmits error from `async` route in handler
 
 ## Commands
 
