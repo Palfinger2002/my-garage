@@ -11,44 +11,44 @@ type TaskParams = { vehicleId: string; taskId: string };
 export function tasksRouter(store: Store) {
   const router = express.Router({ mergeParams: true });
 
-  router.use((req: Request<TaskParams>, res: Response, next: NextFunction) => {
-    if (!store.getVehicle(req.params.vehicleId)) {
+  router.use(async (req: Request<TaskParams>, res: Response, next: NextFunction) => {
+    if (!(await store.getVehicle(req.params.vehicleId))) {
       return res.status(404).json({ error: 'Vehicle not found' });
     }
     next();
   });
 
-  router.post('/', (req: Request<TaskParams>, res: Response) => {
+  router.post('/', async (req: Request<TaskParams>, res: Response) => {
     const { value, error } = validateTask(req.body);
     if (error !== undefined) return res.status(400).json({ error });
     const doneError = checkDoneTask(value);
     if (doneError) return res.status(400).json({ error: doneError });
-    res.status(201).json(store.createTask(req.params.vehicleId, value));
+    res.status(201).json(await store.createTask(req.params.vehicleId, value));
   });
 
-  router.get('/', (req: Request<TaskParams>, res: Response) => {
-    res.json(store.listTasks(req.params.vehicleId));
+  router.get('/', async (req: Request<TaskParams>, res: Response) => {
+    res.json(await store.listTasks(req.params.vehicleId));
   });
 
-  router.get('/:taskId', (req: Request<TaskParams>, res: Response) => {
-    const task = store.getTask(req.params.vehicleId, req.params.taskId);
+  router.get('/:taskId', async (req: Request<TaskParams>, res: Response) => {
+    const task = await store.getTask(req.params.vehicleId, req.params.taskId);
     if (!task) return res.status(404).json({ error: 'Task not found' });
     res.json(task);
   });
 
-  router.patch('/:taskId', (req: Request<TaskParams>, res: Response) => {
+  router.patch('/:taskId', async (req: Request<TaskParams>, res: Response) => {
     const { vehicleId, taskId } = req.params;
-    const task = store.getTask(vehicleId, taskId);
+    const task = await store.getTask(vehicleId, taskId);
     if (!task) return res.status(404).json({ error: 'Task not found' });
     const { value, error } = validateTask(req.body, { partial: true });
     if (error !== undefined) return res.status(400).json({ error });
     const doneError = checkDoneTask({ ...task, ...value });
     if (doneError) return res.status(400).json({ error: doneError });
-    res.json(store.updateTask(vehicleId, taskId, value));
+    res.json(await store.updateTask(vehicleId, taskId, value));
   });
 
-  router.delete('/:taskId', (req: Request<TaskParams>, res: Response) => {
-    if (!store.deleteTask(req.params.vehicleId, req.params.taskId)) {
+  router.delete('/:taskId', async (req: Request<TaskParams>, res: Response) => {
+    if (!(await store.deleteTask(req.params.vehicleId, req.params.taskId))) {
       return res.status(404).json({ error: 'Task not found' });
     }
     res.status(204).end();
