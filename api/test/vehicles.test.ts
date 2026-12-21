@@ -47,7 +47,7 @@ describe('POST /vehicles', () => {
     assert.strictEqual(res.status, 201);
     assert.strictEqual(typeof res.body.id, 'string');
     assert.deepStrictEqual(res.body, { ...validVehicle(), id: res.body.id });
-    assert.deepStrictEqual(store.getVehicle(res.body.id), res.body);
+    assert.deepStrictEqual(await store.getVehicle(res.body.id), res.body);
   });
 
   test('accepts every vehicle type', async () => {
@@ -78,7 +78,7 @@ describe('POST /vehicles', () => {
     assert.strictEqual('color' in res.body, false);
     assert.strictEqual('vehicleId' in res.body, false);
     assert.deepStrictEqual(res.body, { ...validVehicle(), id: res.body.id });
-    assert.strictEqual(store.getVehicle('my-own-id'), null);
+    assert.strictEqual(await store.getVehicle('my-own-id'), null);
   });
 
   describe('400 { error } for invalid input, and nothing is stored', () => {
@@ -111,7 +111,7 @@ describe('POST /vehicles', () => {
         const res = await request(app).post('/vehicles').send(validVehicle(overrides));
 
         assertError(res, 400);
-        assert.deepStrictEqual(store.listVehicles(), []);
+        assert.deepStrictEqual(await store.listVehicles(), []);
       });
     }
   });
@@ -135,14 +135,14 @@ describe('POST /vehicles', () => {
         .send('{"type": "car", ');
 
       assertError(res, 400);
-      assert.deepStrictEqual(store.listVehicles(), []);
+      assert.deepStrictEqual(await store.listVehicles(), []);
     });
 
     test('missing body returns 400 { error }', async () => {
       const res = await request(app).post('/vehicles');
 
       assertError(res, 400);
-      assert.deepStrictEqual(store.listVehicles(), []);
+      assert.deepStrictEqual(await store.listVehicles(), []);
     });
 
     test('empty JSON body with content-type set returns 400 { error }', async () => {
@@ -169,7 +169,7 @@ describe('POST /vehicles', () => {
           .send(body);
 
         assertError(res, 400);
-        assert.deepStrictEqual(store.listVehicles(), []);
+        assert.deepStrictEqual(await store.listVehicles(), []);
       });
     }
 
@@ -228,7 +228,7 @@ describe('PATCH /vehicles/:id', () => {
 
     assert.strictEqual(res.status, 200);
     assert.deepStrictEqual(res.body, { ...v, name: 'Renamed', mileage: 125000 });
-    assert.deepStrictEqual(store.getVehicle(v.id), res.body);
+    assert.deepStrictEqual(await store.getVehicle(v.id), res.body);
   });
 
   test('does not reset mileage to its default when mileage is not sent', async () => {
@@ -238,7 +238,7 @@ describe('PATCH /vehicles/:id', () => {
 
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.body.mileage, 120000);
-    assert.strictEqual(store.getVehicle(v.id)!.mileage, 120000);
+    assert.strictEqual((await store.getVehicle(v.id))!.mileage, 120000);
   });
 
   test('keeps an explicit mileage of 0 when other fields are patched', async () => {
@@ -289,7 +289,7 @@ describe('PATCH /vehicles/:id', () => {
       assert.strictEqual('year' in res.body, false);
       const { year, ...rest } = v;
       assert.deepStrictEqual(res.body, rest);
-      assert.deepStrictEqual(store.getVehicle(v.id), rest);
+      assert.deepStrictEqual(await store.getVehicle(v.id), rest);
     });
 
     test('{ year: null } on a vehicle without a year -> 200, no change', async () => {
@@ -338,7 +338,7 @@ describe('PATCH /vehicles/:id', () => {
         const res = await request(app).patch(`/vehicles/${v.id}`).send(patch);
 
         assertError(res, 400);
-        assert.deepStrictEqual(store.getVehicle(v.id), v);
+        assert.deepStrictEqual(await store.getVehicle(v.id), v);
       });
     }
 
@@ -350,7 +350,7 @@ describe('PATCH /vehicles/:id', () => {
         .send({ name: 'Renamed', mileage: -1 });
 
       assertError(res, 400);
-      assert.deepStrictEqual(store.getVehicle(v.id), v);
+      assert.deepStrictEqual(await store.getVehicle(v.id), v);
     });
   });
 
@@ -361,14 +361,14 @@ describe('PATCH /vehicles/:id', () => {
       const res = await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 119999 });
 
       assertError(res, 400);
-      assert.deepStrictEqual(store.getVehicle(v.id), v);
+      assert.deepStrictEqual(await store.getVehicle(v.id), v);
     });
 
     test('mileage 0 on a vehicle with mileage is rejected', async () => {
       const v = await createVehicle({ mileage: 120000 });
 
       assertError(await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 0 }), 400);
-      assert.strictEqual(store.getVehicle(v.id)!.mileage, 120000);
+      assert.strictEqual((await store.getVehicle(v.id))!.mileage, 120000);
     });
 
     test('the same mileage is allowed', async () => {
@@ -387,7 +387,7 @@ describe('PATCH /vehicles/:id', () => {
       const res = await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 130000 });
 
       assert.strictEqual(res.status, 200);
-      assert.strictEqual(store.getVehicle(v.id)!.mileage, 130000);
+      assert.strictEqual((await store.getVehicle(v.id))!.mileage, 130000);
     });
 
     test('a lower mileage is rejected against the current value, not the original one', async () => {
@@ -395,7 +395,7 @@ describe('PATCH /vehicles/:id', () => {
       await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 200 });
 
       assertError(await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 150 }), 400);
-      assert.strictEqual(store.getVehicle(v.id)!.mileage, 200);
+      assert.strictEqual((await store.getVehicle(v.id))!.mileage, 200);
     });
 
     test('a patch with a lower mileage and other valid fields applies none of them', async () => {
@@ -404,7 +404,7 @@ describe('PATCH /vehicles/:id', () => {
       const res = await request(app).patch(`/vehicles/${v.id}`).send({ name: 'Renamed', mileage: 1000 });
 
       assertError(res, 400);
-      assert.deepStrictEqual(store.getVehicle(v.id), v);
+      assert.deepStrictEqual(await store.getVehicle(v.id), v);
     });
 
     test('patching other fields without mileage still works', async () => {
@@ -439,9 +439,9 @@ describe('PATCH /vehicles/:id', () => {
 
     assert.strictEqual(res.status, 200);
     assert.deepStrictEqual(res.body, { ...v, name: 'Renamed' });
-    assert.deepStrictEqual(store.getVehicle(v.id), res.body);
-    assert.strictEqual(store.getVehicle('hijacked'), null);
-    assert.strictEqual(store.listVehicles().length, 1);
+    assert.deepStrictEqual(await store.getVehicle(v.id), res.body);
+    assert.strictEqual(await store.getVehicle('hijacked'), null);
+    assert.strictEqual((await store.listVehicles()).length, 1);
   });
 
   test('a body with only id/unknown fields is a no-op 200', async () => {
@@ -467,7 +467,7 @@ describe('PATCH /vehicles/:id', () => {
         .send('{"name": ');
 
       assertError(res, 400);
-      assert.deepStrictEqual(store.getVehicle(v.id), v);
+      assert.deepStrictEqual(await store.getVehicle(v.id), v);
     });
 
     test('missing body returns 400 { error }', async () => {
@@ -476,7 +476,7 @@ describe('PATCH /vehicles/:id', () => {
       const res = await request(app).patch(`/vehicles/${v.id}`);
 
       assertError(res, 400);
-      assert.deepStrictEqual(store.getVehicle(v.id), v);
+      assert.deepStrictEqual(await store.getVehicle(v.id), v);
     });
 
     for (const [label, body] of Object.entries({
@@ -494,7 +494,7 @@ describe('PATCH /vehicles/:id', () => {
           .send(body);
 
         assertError(res, 400);
-        assert.deepStrictEqual(store.getVehicle(v.id), v);
+        assert.deepStrictEqual(await store.getVehicle(v.id), v);
       });
     }
   });
@@ -508,7 +508,7 @@ describe('DELETE /vehicles/:id', () => {
 
     assert.strictEqual(res.status, 204);
     assert.deepStrictEqual(res.body, {});
-    assert.strictEqual(store.getVehicle(v.id), null);
+    assert.strictEqual(await store.getVehicle(v.id), null);
     assert.strictEqual((await request(app).get(`/vehicles/${v.id}`)).status, 404);
   });
 
@@ -518,7 +518,7 @@ describe('DELETE /vehicles/:id', () => {
 
     await request(app).delete(`/vehicles/${a.id}`);
 
-    assert.deepStrictEqual(store.listVehicles(), [b]);
+    assert.deepStrictEqual(await store.listVehicles(), [b]);
   });
 
   test('404 { error } for an unknown id, and again after deleting', async () => {

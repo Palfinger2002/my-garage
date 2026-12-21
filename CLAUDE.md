@@ -5,10 +5,12 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 
 ## Structure
 
-- `api/` — Express REST API, TypeScript, tests with node:test + supertest
-- `web/` — Next.js frontend (v3), runs on port 3001
+- `api/` — Express REST API, TypeScript, tests with node:test + supertest.
+- `web/` — Next.js frontend, runs on port 3001.
 - `shared/` — Zod schemas and types used by both apps, imported as `@my-garage/shared`. No build step.
 - The three folders are npm workspaces: one `package-lock.json` and one `node_modules`, at the root.
+- Every field is described once, in a Zod schema in shared/. Types come from the schemas (z.infer); don't write them by hand.
+- The API validates request bodies with the shared schemas (api/validation.ts).
 
 ## Domain
 
@@ -43,7 +45,6 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Form fields shared by the add and edit forms live in one component (e.g. tasks/TaskFields).
 - Components and pages import with the @/ alias (e.g. @/lib/api). Files in lib/ import each
   other with relative paths and the .ts extension, because node:test runs them directly.
-- `npm run typecheck` (tsc --noEmit) must pass before committing.
 - The web app calls the API only through a Next.js rewrite: `/api/*` -> `http://localhost:3000/*`.
 - Garage page (/): list of vehicles and a form to add one.
 - Vehicle page (/vehicles/[id]): vehicle details, spent/planned summary, and tasks
@@ -53,26 +54,21 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Tests: pure helpers (grouping tasks by status, formatting money) with node:test.
   The UI is checked by hand.
 
-## Current version: Add Zod for check same types in API.
+## Current version: async store.
 
 In scope:
 
-- No build step: the shared schemas must work with Node type stripping in api/ and with Next.js in web/.
-- All existing API tests pass without changes.
-- Zod schemas in one shared place describe every field only once.
-- Types come from the schemas (z.infer)
-- API checks data through schemes. validation.ts go on Zod.
-- Error messages are the same as before.
-- Tests for schemas: few examples for correct and invalid data.
-- CI and commands for start update, if change way to install packages.
+- Data stays in memory; only the store interface becomes async.
+- Store methods keep their names, arguments and results (null, false); they only return a Promise.
+- An error in an async route reaches the same error handler and gives the same 500 response.
+- Tests switch to await, but their names and assertions don't change.
 
 Out of scope:
 
-- Any change behaviour API; status, texts mistakes, answers.
-- Business-rules stay at same place.
-- Web forms don't switch to Zod. Checks in forms make together with Server Actions.
-- No database or service layer.
-- Dependencies: only zod. No build tools.
+- Any change in API behaviour: status codes, error texts, responses.
+- A database, Prisma, Docker (that is the next step).
+- A service layer.
+- New dependencies.
 
 ## Rules
 
@@ -83,7 +79,8 @@ Out of scope:
 - Don't add dependencies without asking
 - Never commit. Stop after the change and let me review it; I make the commits.
 - When a version is merged, its rules move into the permanent sections and "Current version" describes the next one.
-- Add `npm run typecheck` (tsc --noEmit) to api/. CI runs it, and the api hook runs it with the tests.
+- `npm run typecheck` must pass in api/ and web/ before comitting; CI and the hooks run it.
+- Errors messages are locked by tests in api/test/validation.test.ts; don't change them unless asked.
 
 ## Commands
 
@@ -91,3 +88,5 @@ Out of scope:
 - `cd api && npm test` — run tests
 - `cd api && npm run dev` — start API
 - `cd web && npm run dev` - start the web app on http://localhost:3001 (start the API first)
+- `cd web && npm test` — run web tests
+- `npm run typecheck` in api/ or web/ — check types

@@ -11,24 +11,24 @@ const sumCost = (tasks: Task[], field: 'actualCost' | 'estimatedCost'): number =
 export function vehiclesRouter(store: Store) {
   const router = express.Router();
 
-  router.post('/', (req, res) => {
+  router.post('/', async (req, res) => {
     const { value, error } = validateVehicle(req.body);
     if (error !== undefined) return res.status(400).json({ error });
-    res.status(201).json(store.createVehicle(value));
+    res.status(201).json(await store.createVehicle(value));
   });
 
-  router.get('/', (req, res) => {
-    res.json(store.listVehicles());
+  router.get('/', async (req, res) => {
+    res.json(await store.listVehicles());
   });
 
-  router.get('/:id', (req, res) => {
-    const vehicle = store.getVehicle(req.params.id);
+  router.get('/:id', async (req, res) => {
+    const vehicle = await store.getVehicle(req.params.id);
     if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
     res.json(vehicle);
   });
 
-  router.get('/:id/summary', (req, res) => {
-    const tasks = store.listTasks(req.params.id);
+  router.get('/:id/summary', async (req, res) => {
+    const tasks = await store.listTasks(req.params.id);
     if (!tasks) return res.status(404).json({ error: 'Vehicle not found' });
     res.json({
       spent: sumCost(tasks.filter((t) => t.status === 'done'), 'actualCost'),
@@ -36,19 +36,19 @@ export function vehiclesRouter(store: Store) {
     });
   });
 
-  router.patch('/:id', (req, res) => {
-    const vehicle = store.getVehicle(req.params.id);
+  router.patch('/:id', async (req, res) => {
+    const vehicle = await store.getVehicle(req.params.id);
     if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
     const { value, error } = validateVehicle(req.body, { partial: true });
     if (error !== undefined) return res.status(400).json({ error });
     if (value.mileage !== undefined && value.mileage < vehicle.mileage) {
       return res.status(400).json({ error: `mileage can not decrease (current: ${vehicle.mileage})` });
     }
-    res.json(store.updateVehicle(req.params.id, value));
+    res.json(await store.updateVehicle(req.params.id, value));
   });
 
-  router.delete('/:id', (req, res) => {
-    if (!store.deleteVehicle(req.params.id)) {
+  router.delete('/:id', async (req, res) => {
+    if (!(await store.deleteVehicle(req.params.id))) {
       return res.status(404).json({ error: 'Vehicle not found' });
     }
     res.status(204).end();
