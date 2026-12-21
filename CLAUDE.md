@@ -54,6 +54,31 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Tests: pure helpers (grouping tasks by status, formatting money) with node:test.
   The UI is checked by hand.
 
+## Current version: PostgreSQL with Prisma.
+
+In scope:
+
+- Docker Compose. One file starts PostgreSQL. Data is kept in a volume, so it survives a container restart.
+- Two databases: one for development, one for tests. Tests clean base before every test.
+- Prisma: schemas and migrations. Tables Vehicle and Task. Deleting a vehicle deletes its tasks, as now. Migrations commit in repository.
+- store.ts uses the database. The same methods and the same results.
+- API responses don't change: numbers stay numbers, completedAt is returned exactly as it was sent,
+  and an empty field is absent from the response, never null.
+- Two requests at the same time can't break the mileage rule. Saving a done task and raising
+  the vehicle's mileage happen together, in one transaction.
+- The database address comes from DATABASE_URL. .env is not committed; .env.example is.
+- CI starts PostgreSQL and runs the migrations before the tests.
+- README explains how to start the database and run the migrations.
+- The same 388 tests, with the same names and assertions, pass on a real database.
+
+Out of scope:
+
+- Any changes behaviour API.
+- A service layer.
+- Changes in `web/`.
+- Deploy, users.
+- Dependencies other than Prisma and what it needs for PostgreSQL. List each package and why.
+
 ## Rules
 
 - All data access goes through api/db/store.ts
@@ -65,8 +90,8 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - When a version is merged, its rules move into the permanent sections and "Current version" describes the next one.
 - `npm run typecheck` must pass in api/ and web/ before comitting; CI and the hooks run it.
 - Errors messages are locked by tests in api/test/validation.test.ts; don't change them unless asked.
-- Methods store `async`, always write `await`: TypeScript can't catch every pass.
-- `try/catch` in routes doesn't need: Express 5 transmits error from `async` route in handler
+- Store methods are `async`: always use `await`. TypeScript doesn't catch every missing one.
+- Routes don't need `try/catch`. Express 5 passes errors from `async` routes to the error handler.
 
 ## Commands
 
