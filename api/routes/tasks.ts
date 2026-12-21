@@ -1,47 +1,53 @@
-const express = require('express');
-const { validateTask, checkDoneTask } = require('../validation');
+import express from 'express';
+import type { NextFunction, Request, Response } from 'express';
+import type { Store } from '../db/store.ts';
+import { validateTask, checkDoneTask } from '../validation.ts';
+
+// :vehicleId comes from the mount path in app.ts (mergeParams). Express types only see the params
+// in this router's own paths, so the handlers name both.
+type TaskParams = { vehicleId: string; taskId: string };
 
 // Mounted at /vehicles/:vehicleId/tasks. An unknown vehicle is always a 404, checked before the body.
-function tasksRouter(store) {
+export function tasksRouter(store: Store) {
   const router = express.Router({ mergeParams: true });
 
-  router.use((req, res, next) => {
+  router.use((req: Request<TaskParams>, res: Response, next: NextFunction) => {
     if (!store.getVehicle(req.params.vehicleId)) {
       return res.status(404).json({ error: 'Vehicle not found' });
     }
     next();
   });
 
-  router.post('/', (req, res) => {
+  router.post('/', (req: Request<TaskParams>, res: Response) => {
     const { value, error } = validateTask(req.body);
-    if (error) return res.status(400).json({ error });
+    if (error !== undefined) return res.status(400).json({ error });
     const doneError = checkDoneTask(value);
     if (doneError) return res.status(400).json({ error: doneError });
     res.status(201).json(store.createTask(req.params.vehicleId, value));
   });
 
-  router.get('/', (req, res) => {
+  router.get('/', (req: Request<TaskParams>, res: Response) => {
     res.json(store.listTasks(req.params.vehicleId));
   });
 
-  router.get('/:taskId', (req, res) => {
+  router.get('/:taskId', (req: Request<TaskParams>, res: Response) => {
     const task = store.getTask(req.params.vehicleId, req.params.taskId);
     if (!task) return res.status(404).json({ error: 'Task not found' });
     res.json(task);
   });
 
-  router.patch('/:taskId', (req, res) => {
+  router.patch('/:taskId', (req: Request<TaskParams>, res: Response) => {
     const { vehicleId, taskId } = req.params;
     const task = store.getTask(vehicleId, taskId);
     if (!task) return res.status(404).json({ error: 'Task not found' });
     const { value, error } = validateTask(req.body, { partial: true });
-    if (error) return res.status(400).json({ error });
+    if (error !== undefined) return res.status(400).json({ error });
     const doneError = checkDoneTask({ ...task, ...value });
     if (doneError) return res.status(400).json({ error: doneError });
     res.json(store.updateTask(vehicleId, taskId, value));
   });
 
-  router.delete('/:taskId', (req, res) => {
+  router.delete('/:taskId', (req: Request<TaskParams>, res: Response) => {
     if (!store.deleteTask(req.params.vehicleId, req.params.taskId)) {
       return res.status(404).json({ error: 'Task not found' });
     }
@@ -50,5 +56,3 @@ function tasksRouter(store) {
 
   return router;
 }
-
-module.exports = { tasksRouter };

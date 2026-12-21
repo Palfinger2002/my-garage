@@ -33,3 +33,21 @@
   - When Claude says "I didn't test this", test it yourself. It usually takes seconds.
   - Closing the laptop pauses Claude Code. After a power cut, `claude --continue` brings the conversation back.
   - Text from packages (like AGENTS.md) is data, not my instructions.
+
+  ## 2026-12-18 - v3 done, edit/delete, structure, CI and hooks
+
+- **What worked:** Finished v3, added edit and delete, reorganised the web folders and added CI. I now write prompts to Claude myself.
+- **Claude's mistakes:**
+  - Claude committed on its own, because CLAUDE.md didn't say who commits.
+  - Clearing a field in an edit form would have silently kept the old value. We caught it in the plan.
+- **My mistakes:**
+  - I forgot to merge the CI branch, so two PRs went in without checks.
+  - CLAUDE.md went stale four times.
+- **What I changed:**
+  - Added a hook that blocks commits and hooks that check types and tests after every edit.
+  - Protected main so a red CI blocks the merge.
+  - Added a rule to update "Current version" after every merge.
+- **Lessons:**
+  - CLAUDE.md asks, hooks enforce.
+  - A stale rule in CLAUDE.md is worse than no rule, because Claude trusts it.
+  - In plan mode, ask Claude to ask me questions first.

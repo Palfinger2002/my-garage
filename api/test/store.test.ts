@@ -1,6 +1,12 @@
-const { test, describe, beforeEach } = require('node:test');
-const assert = require('node:assert');
-const { createStore } = require('../db/store');
+import { test, describe, beforeEach } from 'node:test';
+import assert from 'node:assert';
+import { createStore } from '../db/store.ts';
+import type { Store } from '../db/store.ts';
+import type { Task, Vehicle } from '../types.ts';
+
+// What the store takes on create: a validated body with its defaults filled in.
+type VehicleData = Omit<Vehicle, 'id'>;
+type TaskData = Omit<Task, 'id' | 'vehicleId'>;
 
 // Store contract (the store does NOT validate input; routes do that):
 //   createVehicle(data)                       -> vehicle
@@ -17,7 +23,7 @@ const { createStore } = require('../db/store');
 // Invariant: saving a task with status 'done' (createTask / updateTask) raises its vehicle's mileage
 // to the task's mileageAtCompletion when that is higher. It never lowers it.
 
-const vehicleData = (overrides = {}) => ({
+const vehicleData = (overrides: Partial<VehicleData> = {}): VehicleData => ({
   type: 'car',
   name: 'Daily',
   make: 'Toyota',
@@ -27,7 +33,7 @@ const vehicleData = (overrides = {}) => ({
   ...overrides,
 });
 
-const taskData = (overrides = {}) => ({
+const taskData = (overrides: Partial<TaskData> = {}): TaskData => ({
   title: 'Change oil',
   category: 'maintenance',
   status: 'planned',
@@ -35,7 +41,7 @@ const taskData = (overrides = {}) => ({
   ...overrides,
 });
 
-let store;
+let store: Store;
 beforeEach(() => {
   store = createStore();
 });
@@ -50,6 +56,7 @@ describe('vehicles', () => {
   });
 
   test('createVehicle ignores an id in the data and generates its own', () => {
+    // @ts-expect-error the store must ignore an id in the data
     const v = store.createVehicle(vehicleData({ id: 'my-own-id' }));
 
     assert.notStrictEqual(v.id, 'my-own-id');
@@ -83,7 +90,7 @@ describe('vehicles', () => {
   test('updateVehicle merges the patch and persists it', () => {
     const v = store.createVehicle(vehicleData());
 
-    const updated = store.updateVehicle(v.id, { mileage: 125000, name: 'Renamed' });
+    const updated = store.updateVehicle(v.id, { mileage: 125000, name: 'Renamed' })!;
 
     assert.strictEqual(updated.mileage, 125000);
     assert.strictEqual(updated.name, 'Renamed');
@@ -98,7 +105,8 @@ describe('vehicles', () => {
   test('updateVehicle cannot change id', () => {
     const v = store.createVehicle(vehicleData());
 
-    const updated = store.updateVehicle(v.id, { id: 'hijacked', name: 'Renamed' });
+    // @ts-expect-error the store must ignore an id in the patch
+    const updated = store.updateVehicle(v.id, { id: 'hijacked', name: 'Renamed' })!;
 
     assert.strictEqual(updated.id, v.id);
     assert.strictEqual(updated.name, 'Renamed');
@@ -109,7 +117,7 @@ describe('vehicles', () => {
   test('updateVehicle with a null value removes that field and keeps the others', () => {
     const v = store.createVehicle(vehicleData());
 
-    const updated = store.updateVehicle(v.id, { year: null });
+    const updated = store.updateVehicle(v.id, { year: null })!;
 
     assert.strictEqual('year' in updated, false);
     assert.deepStrictEqual(updated, (({ year, ...rest }) => rest)(v));
@@ -119,7 +127,8 @@ describe('vehicles', () => {
   test('updateVehicle with id: null keeps the id', () => {
     const v = store.createVehicle(vehicleData());
 
-    const updated = store.updateVehicle(v.id, { id: null, name: 'Renamed' });
+    // @ts-expect-error the store must keep the id even when the patch nulls it
+    const updated = store.updateVehicle(v.id, { id: null, name: 'Renamed' })!;
 
     assert.strictEqual(updated.id, v.id);
     assert.strictEqual(updated.name, 'Renamed');
@@ -137,13 +146,13 @@ describe('vehicles', () => {
 });
 
 describe('tasks', () => {
-  let vehicle;
+  let vehicle: Vehicle;
   beforeEach(() => {
     vehicle = store.createVehicle(vehicleData());
   });
 
   test('createTask assigns an id, sets vehicleId and keeps the given fields', () => {
-    const t = store.createTask(vehicle.id, taskData({ notes: 'synthetic 5W-30' }));
+    const t = store.createTask(vehicle.id, taskData({ notes: 'synthetic 5W-30' }))!;
 
     assert.strictEqual(typeof t.id, 'string');
     assert.ok(t.id.length > 0);
@@ -155,7 +164,8 @@ describe('tasks', () => {
   });
 
   test('createTask ignores an id in the data and generates its own', () => {
-    const t = store.createTask(vehicle.id, taskData({ id: 'my-own-id' }));
+    // @ts-expect-error the store must ignore an id in the data
+    const t = store.createTask(vehicle.id, taskData({ id: 'my-own-id' }))!;
 
     assert.notStrictEqual(t.id, 'my-own-id');
     assert.strictEqual(store.getTask(vehicle.id, 'my-own-id'), null);
@@ -163,8 +173,8 @@ describe('tasks', () => {
   });
 
   test('createTask assigns a different id each time', () => {
-    const a = store.createTask(vehicle.id, taskData());
-    const b = store.createTask(vehicle.id, taskData());
+    const a = store.createTask(vehicle.id, taskData())!;
+    const b = store.createTask(vehicle.id, taskData())!;
 
     assert.notStrictEqual(a.id, b.id);
   });
@@ -172,7 +182,8 @@ describe('tasks', () => {
   test('createTask ignores a vehicleId in the data and uses the argument', () => {
     const other = store.createVehicle(vehicleData({ name: 'Other' }));
 
-    const t = store.createTask(vehicle.id, taskData({ vehicleId: other.id }));
+    // @ts-expect-error the store must ignore a vehicleId in the data
+    const t = store.createTask(vehicle.id, taskData({ vehicleId: other.id }))!;
 
     assert.strictEqual(t.vehicleId, vehicle.id);
     assert.deepStrictEqual(store.listTasks(other.id), []);
@@ -199,21 +210,21 @@ describe('tasks', () => {
   });
 
   test('getTask returns the task, or null for an unknown task id', () => {
-    const t = store.createTask(vehicle.id, taskData());
+    const t = store.createTask(vehicle.id, taskData())!;
 
     assert.deepStrictEqual(store.getTask(vehicle.id, t.id), t);
     assert.strictEqual(store.getTask(vehicle.id, 'missing'), null);
   });
 
   test('updateTask merges the patch and persists it', () => {
-    const t = store.createTask(vehicle.id, taskData());
+    const t = store.createTask(vehicle.id, taskData())!;
 
     const updated = store.updateTask(vehicle.id, t.id, {
       status: 'done',
       actualCost: 55,
       completedAt: '2026-12-01T10:00:00.000Z',
       mileageAtCompletion: 121000,
-    });
+    })!;
 
     assert.strictEqual(updated.status, 'done');
     assert.strictEqual(updated.actualCost, 55);
@@ -222,9 +233,9 @@ describe('tasks', () => {
   });
 
   test('updateTask with null values removes those fields and keeps the others', () => {
-    const t = store.createTask(vehicle.id, taskData({ notes: 'old', actualCost: 55 }));
+    const t = store.createTask(vehicle.id, taskData({ notes: 'old', actualCost: 55 }))!;
 
-    const updated = store.updateTask(vehicle.id, t.id, { notes: null, actualCost: null, title: 'Renamed' });
+    const updated = store.updateTask(vehicle.id, t.id, { notes: null, actualCost: null, title: 'Renamed' })!;
 
     assert.strictEqual('notes' in updated, false);
     assert.strictEqual('actualCost' in updated, false);
@@ -233,7 +244,7 @@ describe('tasks', () => {
   });
 
   test('updateTask with null for a field that is not set changes nothing and stores no null', () => {
-    const t = store.createTask(vehicle.id, taskData());
+    const t = store.createTask(vehicle.id, taskData())!;
 
     const updated = store.updateTask(vehicle.id, t.id, { notes: null });
 
@@ -242,9 +253,10 @@ describe('tasks', () => {
   });
 
   test('updateTask with id: null or vehicleId: null keeps both', () => {
-    const t = store.createTask(vehicle.id, taskData());
+    const t = store.createTask(vehicle.id, taskData())!;
 
-    const updated = store.updateTask(vehicle.id, t.id, { id: null, vehicleId: null, title: 'Renamed' });
+    // @ts-expect-error the store must keep id and vehicleId even when the patch nulls them
+    const updated = store.updateTask(vehicle.id, t.id, { id: null, vehicleId: null, title: 'Renamed' })!;
 
     assert.strictEqual(updated.id, t.id);
     assert.strictEqual(updated.vehicleId, vehicle.id);
@@ -258,13 +270,14 @@ describe('tasks', () => {
 
   test('updateTask cannot change id or vehicleId', () => {
     const other = store.createVehicle(vehicleData({ name: 'Other' }));
-    const t = store.createTask(vehicle.id, taskData());
+    const t = store.createTask(vehicle.id, taskData())!;
 
     const updated = store.updateTask(vehicle.id, t.id, {
+      // @ts-expect-error the store must ignore id and vehicleId in the patch
       id: 'hijacked',
       vehicleId: other.id,
       title: 'Renamed',
-    });
+    })!;
 
     assert.strictEqual(updated.id, t.id);
     assert.strictEqual(updated.vehicleId, vehicle.id);
@@ -274,7 +287,7 @@ describe('tasks', () => {
   });
 
   test('deleteTask removes it and returns true; false for an unknown task id', () => {
-    const t = store.createTask(vehicle.id, taskData());
+    const t = store.createTask(vehicle.id, taskData())!;
 
     assert.strictEqual(store.deleteTask(vehicle.id, t.id), true);
     assert.strictEqual(store.getTask(vehicle.id, t.id), null);
@@ -284,11 +297,11 @@ describe('tasks', () => {
 });
 
 describe('tasks are scoped to their own vehicle', () => {
-  let a, b, taskOfA;
+  let a: Vehicle, b: Vehicle, taskOfA: Task;
   beforeEach(() => {
     a = store.createVehicle(vehicleData({ name: 'A' }));
     b = store.createVehicle(vehicleData({ name: 'B' }));
-    taskOfA = store.createTask(a.id, taskData({ title: 'Task of A' }));
+    taskOfA = store.createTask(a.id, taskData({ title: 'Task of A' }))!;
   });
 
   test('getTask through another vehicle\'s id returns null', () => {
@@ -297,7 +310,7 @@ describe('tasks are scoped to their own vehicle', () => {
 
   test('updateTask through another vehicle\'s id returns null and changes nothing', () => {
     assert.strictEqual(store.updateTask(b.id, taskOfA.id, { title: 'Changed' }), null);
-    assert.strictEqual(store.getTask(a.id, taskOfA.id).title, 'Task of A');
+    assert.strictEqual(store.getTask(a.id, taskOfA.id)!.title, 'Task of A');
   });
 
   test('deleteTask through another vehicle\'s id returns false and deletes nothing', () => {
@@ -310,7 +323,7 @@ describe('deleting a vehicle', () => {
   test('deletes its tasks but not other vehicles\' tasks', () => {
     const a = store.createVehicle(vehicleData({ name: 'A' }));
     const b = store.createVehicle(vehicleData({ name: 'B' }));
-    const taskOfA = store.createTask(a.id, taskData({ title: 'Task of A' }));
+    const taskOfA = store.createTask(a.id, taskData({ title: 'Task of A' }))!;
     const taskOfB = store.createTask(b.id, taskData({ title: 'Task of B' }));
 
     assert.strictEqual(store.deleteVehicle(a.id), true);
@@ -323,12 +336,12 @@ describe('deleting a vehicle', () => {
 });
 
 describe('saving a done task raises the vehicle mileage', () => {
-  let vehicle;
+  let vehicle: Vehicle;
   beforeEach(() => {
     vehicle = store.createVehicle(vehicleData({ mileage: 120000 }));
   });
-  const mileageOf = (v = vehicle) => store.getVehicle(v.id).mileage;
-  const done = (mileageAtCompletion, extra = {}) =>
+  const mileageOf = (v = vehicle) => store.getVehicle(v.id)!.mileage;
+  const done = (mileageAtCompletion: number, extra: Partial<TaskData> = {}) =>
     taskData({ status: 'done', completedAt: '2026-12-01', mileageAtCompletion, ...extra });
 
   test('createTask raises it when the task mileage is higher', () => {
@@ -349,7 +362,7 @@ describe('saving a done task raises the vehicle mileage', () => {
   });
 
   test('updateTask raises it when a task becomes done', () => {
-    const t = store.createTask(vehicle.id, taskData({ mileageAtCompletion: 130000, completedAt: '2026-12-01' }));
+    const t = store.createTask(vehicle.id, taskData({ mileageAtCompletion: 130000, completedAt: '2026-12-01' }))!;
     assert.strictEqual(mileageOf(), 120000);
 
     store.updateTask(vehicle.id, t.id, { status: 'done' });
@@ -358,7 +371,7 @@ describe('saving a done task raises the vehicle mileage', () => {
   });
 
   test('updateTask raises it when a done task gets a higher mileageAtCompletion', () => {
-    const t = store.createTask(vehicle.id, done(125000));
+    const t = store.createTask(vehicle.id, done(125000))!;
 
     store.updateTask(vehicle.id, t.id, { mileageAtCompletion: 140000 });
 
@@ -366,7 +379,7 @@ describe('saving a done task raises the vehicle mileage', () => {
   });
 
   test('updateTask does not lower it when a done task gets a lower mileageAtCompletion', () => {
-    const t = store.createTask(vehicle.id, done(125000));
+    const t = store.createTask(vehicle.id, done(125000))!;
 
     store.updateTask(vehicle.id, t.id, { mileageAtCompletion: 100 });
 
@@ -374,7 +387,7 @@ describe('saving a done task raises the vehicle mileage', () => {
   });
 
   test('updateTask on a task that is not done never changes it', () => {
-    const t = store.createTask(vehicle.id, taskData({ status: 'in_progress' }));
+    const t = store.createTask(vehicle.id, taskData({ status: 'in_progress' }))!;
 
     store.updateTask(vehicle.id, t.id, { mileageAtCompletion: 999999 });
 
@@ -382,7 +395,7 @@ describe('saving a done task raises the vehicle mileage', () => {
   });
 
   test('moving a task away from done, or deleting it, does not lower it', () => {
-    const t = store.createTask(vehicle.id, done(125000));
+    const t = store.createTask(vehicle.id, done(125000))!;
 
     store.updateTask(vehicle.id, t.id, { status: 'planned' });
     assert.strictEqual(mileageOf(), 125000);
@@ -408,6 +421,7 @@ describe('saving a done task raises the vehicle mileage', () => {
 
   test('a done task without a numeric mileageAtCompletion never writes NaN or undefined', () => {
     store.createTask(vehicle.id, taskData({ status: 'done' }));
+    // @ts-expect-error a non-number mileageAtCompletion, on purpose
     store.createTask(vehicle.id, taskData({ status: 'done', mileageAtCompletion: 'lots' }));
     store.createTask(vehicle.id, taskData({ status: 'done', mileageAtCompletion: NaN }));
     assert.strictEqual(mileageOf(), 120000);
@@ -421,7 +435,7 @@ describe('saving a done task raises the vehicle mileage', () => {
 
   test('updateTask through the wrong vehicle returns null and raises nothing', () => {
     const other = store.createVehicle(vehicleData({ name: 'Other', mileage: 5 }));
-    const t = store.createTask(vehicle.id, taskData({ mileageAtCompletion: 130000, completedAt: '2026-12-01' }));
+    const t = store.createTask(vehicle.id, taskData({ mileageAtCompletion: 130000, completedAt: '2026-12-01' }))!;
 
     assert.strictEqual(store.updateTask(other.id, t.id, { status: 'done' }), null);
 
@@ -455,7 +469,7 @@ describe('isolation', () => {
     v.name = 'Mutated';
     v.mileage = 1;
 
-    const stored = store.getVehicle(v.id);
+    const stored = store.getVehicle(v.id)!;
     assert.strictEqual(stored.name, 'Daily');
     assert.strictEqual(stored.mileage, 120000);
   });
@@ -463,27 +477,29 @@ describe('isolation', () => {
   test('mutating a vehicle returned by getVehicle/listVehicles/updateVehicle does not change the store', () => {
     const v = store.createVehicle(vehicleData());
 
-    store.getVehicle(v.id).name = 'Mutated via get';
+    store.getVehicle(v.id)!.name = 'Mutated via get';
     store.listVehicles()[0].name = 'Mutated via list';
-    store.updateVehicle(v.id, { year: 2016 }).name = 'Mutated via update';
+    store.updateVehicle(v.id, { year: 2016 })!.name = 'Mutated via update';
+    // @ts-expect-error pushing junk into a returned array, on purpose
     store.listVehicles().push({ id: 'fake' });
 
-    assert.strictEqual(store.getVehicle(v.id).name, 'Daily');
+    assert.strictEqual(store.getVehicle(v.id)!.name, 'Daily');
     assert.strictEqual(store.listVehicles().length, 1);
   });
 
   test('mutating a task returned by createTask/getTask/listTasks/updateTask does not change the store', () => {
     const v = store.createVehicle(vehicleData());
-    const t = store.createTask(v.id, taskData());
+    const t = store.createTask(v.id, taskData())!;
 
     t.title = 'Mutated via create';
-    store.getTask(v.id, t.id).title = 'Mutated via get';
-    store.listTasks(v.id)[0].title = 'Mutated via list';
-    store.updateTask(v.id, t.id, { priority: 'high' }).title = 'Mutated via update';
-    store.listTasks(v.id).push({ id: 'fake' });
+    store.getTask(v.id, t.id)!.title = 'Mutated via get';
+    store.listTasks(v.id)![0].title = 'Mutated via list';
+    store.updateTask(v.id, t.id, { priority: 'high' })!.title = 'Mutated via update';
+    // @ts-expect-error pushing junk into a returned array, on purpose
+    store.listTasks(v.id)!.push({ id: 'fake' });
 
-    assert.strictEqual(store.getTask(v.id, t.id).title, 'Change oil');
-    assert.strictEqual(store.listTasks(v.id).length, 1);
+    assert.strictEqual(store.getTask(v.id, t.id)!.title, 'Change oil');
+    assert.strictEqual(store.listTasks(v.id)!.length, 1);
   });
 
   test('mutating the input object after create does not change the store', () => {
@@ -492,6 +508,6 @@ describe('isolation', () => {
 
     input.name = 'Mutated input';
 
-    assert.strictEqual(store.getVehicle(v.id).name, 'Daily');
+    assert.strictEqual(store.getVehicle(v.id)!.name, 'Daily');
   });
 });

@@ -1,17 +1,19 @@
-const express = require('express');
-const { validateVehicle } = require('../validation');
+import express from 'express';
+import type { Store } from '../db/store.ts';
+import type { Task } from '../types.ts';
+import { validateVehicle } from '../validation.ts';
 
 // Money totals are rounded to 2 decimals, so 0.1 + 0.2 reports 0.3. Only the total is rounded.
 // A task without that cost counts as 0.
-const sumCost = (tasks, field) =>
+const sumCost = (tasks: Task[], field: 'actualCost' | 'estimatedCost'): number =>
   Math.round(tasks.reduce((total, task) => total + (task[field] ?? 0), 0) * 100) / 100;
 
-function vehiclesRouter(store) {
+export function vehiclesRouter(store: Store) {
   const router = express.Router();
 
   router.post('/', (req, res) => {
     const { value, error } = validateVehicle(req.body);
-    if (error) return res.status(400).json({ error });
+    if (error !== undefined) return res.status(400).json({ error });
     res.status(201).json(store.createVehicle(value));
   });
 
@@ -38,7 +40,7 @@ function vehiclesRouter(store) {
     const vehicle = store.getVehicle(req.params.id);
     if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
     const { value, error } = validateVehicle(req.body, { partial: true });
-    if (error) return res.status(400).json({ error });
+    if (error !== undefined) return res.status(400).json({ error });
     if (value.mileage !== undefined && value.mileage < vehicle.mileage) {
       return res.status(400).json({ error: `mileage can not decrease (current: ${vehicle.mileage})` });
     }
@@ -54,5 +56,3 @@ function vehiclesRouter(store) {
 
   return router;
 }
-
-module.exports = { vehiclesRouter };

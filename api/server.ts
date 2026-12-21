@@ -1,4 +1,4 @@
-const { createApp } = require('./app');
+import { createApp } from './app.ts';
 
 const port = process.env.PORT || 3000;
 
