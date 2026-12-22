@@ -6,17 +6,36 @@ Each vehicle has tasks (repair, replace, upgrade, maintenance). A task marked `d
 
 The project has two apps: the REST API in `api/` and a Next.js web frontend in `web/`. Both use the Zod schemas and types in `shared/`, which describe every field once.
 
-> **Data is kept in memory and is lost when the API restarts.**
+The API stores its data in PostgreSQL through [Prisma](https://www.prisma.io).
 
 ## Getting started
 
-Needs Node.js 22.18 or newer (Node runs the TypeScript files directly).
+Needs Node.js 22.18 or newer (Node runs the TypeScript files directly) and Docker with Docker Compose (for PostgreSQL).
 
 Install the packages once, from the project root. It covers `api/`, `web/` and `shared/` (npm workspaces):
 
 ```sh
 npm install
 ```
+
+It also generates the Prisma client into `api/generated/`, which is not committed.
+
+### Database
+
+Set it up once, from the project root:
+
+```sh
+docker compose up -d --wait   # start PostgreSQL on 127.0.0.1:5432
+cp api/.env.example api/.env  # the database addresses (api/.env is not committed)
+cd api
+npm run db:deploy             # create the tables
+```
+
+Later you only need `docker compose up -d --wait`. After pulling new changes, run `npm install` in the project root and `npm run db:deploy` in `api/`.
+
+The data is kept in a Docker volume, so it survives a restart of the API or the container. `docker compose stop` stops the database and `docker compose down` removes the container; both keep the data. **`docker compose down -v` deletes the data.** To start over, run `docker compose down -v`, then `docker compose up -d --wait` and `npm run db:deploy`.
+
+### Run
 
 Start the API first, then the web app, each in its own terminal:
 
@@ -39,7 +58,14 @@ npm run dev        # start with auto-reload
 npm start          # start without auto-reload
 npm test           # run the tests, including the ones for the shared schemas
 npm run typecheck  # tsc --noEmit
+npm run db:deploy    # apply the committed migrations to the development database
+npm run db:migrate   # after editing prisma/schema.prisma: create and apply a new migration
+npm run db:generate  # after editing prisma/schema.prisma: regenerate the Prisma client
 ```
+
+`npm run dev` and `npm start` read `api/.env`. The database address is `DATABASE_URL`.
+
+`npm test` needs PostgreSQL running and `api/.env`. It uses its own databases (`TEST_DATABASE_URL` and the same name with `_2`), creates and migrates them itself, and deletes their data before every test. The development data is not touched. Test files run one at a time, so don't start two test runs at once.
 
 Set `PORT` to use a different port, e.g. `PORT=4000 npm start`. The web app always forwards to port 3000 (set in `web/next.config.ts`), so keep the default when you use it.
 
@@ -144,5 +170,7 @@ curl -X PATCH http://localhost:3000/vehicles/VEHICLE_ID/tasks/TASK_ID \
 
 ## Known limitations
 
-- A mistyped `mileageAtCompletion` on a done task (say `1200000` instead of `120000`) raises the vehicle's mileage. Because a vehicle's mileage can't be lowered, it can't be corrected afterwards: fixing or deleting the task does not bring it back down. We'll revisit this when data is persisted.
+- A mistyped `mileageAtCompletion` on a done task (say `1200000` instead of `120000`) raises the vehicle's mileage. Because a vehicle's mileage can't be lowered, it can't be corrected afterwards: fixing or deleting the task does not bring it back down. The value is stored in the database, so a restart doesn't reset it either.
 - Task dates (`completedAt`) in the future are accepted, and so is a done task dated today with a `mileageAtCompletion` below the vehicle's `mileage` (it counts as a past record and leaves the vehicle's mileage alone).
+- Text containing the NUL character (`\u0000` in a JSON body, or `%00` in an id in the URL) returns 500: PostgreSQL can't store it.
+- An unpaired surrogate in text (e.g. `\ud800`) is saved as the replacement character `�`.
