@@ -11,6 +11,8 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - The three folders are npm workspaces: one `package-lock.json` and one `node_modules`, at the root.
 - Every field is described once, in a Zod schema in shared/. Types come from the schemas (z.infer); don't write them by hand.
 - The API validates request bodies with the shared schemas (api/validation.ts).
+- Data lives in PostgreSQL 18 (Docker, compose.yaml), accessed through Prisma 7.
+- Schema: api/prisma/schema.prisma. The generated client in api/generated/ is not committed.
 
 ## Domain
 
@@ -38,7 +40,7 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Types for Vehicle, Task and the summary come from `shared/schemas.ts`. `web/lib/types.ts` only re-exports them.
 - Import only types from `@my-garage/shared` in web/ (a normal import sends Zod to the browser). The lists for
   selects come from `@my-garage/shared/options`.
-- Pages and their data loading live next to the route: app/<route>/\_components/
+- Pages and their data loading live next to the route: `app/<route>/\_components/`
   (e.g. app/vehicles/[id]/\_components/VehicleView.tsx).
 - Reusable components live in web/components, grouped by feature: garage/, vehicle/, tasks/, shared/.
   A feature folder may import from components/shared/, but not from another feature.
@@ -54,31 +56,6 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Tests: pure helpers (grouping tasks by status, formatting money) with node:test.
   The UI is checked by hand.
 
-## Current version: PostgreSQL with Prisma.
-
-In scope:
-
-- Docker Compose. One file starts PostgreSQL. Data is kept in a volume, so it survives a container restart.
-- Two databases: one for development, one for tests. Tests clean base before every test.
-- Prisma: schemas and migrations. Tables Vehicle and Task. Deleting a vehicle deletes its tasks, as now. Migrations commit in repository.
-- store.ts uses the database. The same methods and the same results.
-- API responses don't change: numbers stay numbers, completedAt is returned exactly as it was sent,
-  and an empty field is absent from the response, never null.
-- Two requests at the same time can't break the mileage rule. Saving a done task and raising
-  the vehicle's mileage happen together, in one transaction.
-- The database address comes from DATABASE_URL. .env is not committed; .env.example is.
-- CI starts PostgreSQL and runs the migrations before the tests.
-- README explains how to start the database and run the migrations.
-- The same 388 tests, with the same names and assertions, pass on a real database.
-
-Out of scope:
-
-- Any changes behaviour API.
-- A service layer.
-- Changes in `web/`.
-- Deploy, users.
-- Dependencies other than Prisma and what it needs for PostgreSQL. List each package and why.
-
 ## Rules
 
 - All data access goes through api/db/store.ts
@@ -88,10 +65,17 @@ Out of scope:
 - Don't add dependencies without asking
 - Never commit. Stop after the change and let me review it; I make the commits.
 - When a version is merged, its rules move into the permanent sections and "Current version" describes the next one.
-- `npm run typecheck` must pass in api/ and web/ before comitting; CI and the hooks run it.
-- Errors messages are locked by tests in api/test/validation.test.ts; don't change them unless asked.
+- `npm run typecheck` must pass in api/ and web/ before committing; CI and the hooks run it.
+- Error messages are locked by tests in api/test/validation.test.ts; don't change them unless asked.
 - Store methods are `async`: always use `await`. TypeScript doesn't catch every missing one.
 - Routes don't need `try/catch`. Express 5 passes errors from `async` routes to the error handler.
+- API responses never contain null; numbers stay numbers; completedAt is returned exactly as sent.
+- Don't change column types in schema.prisma without asking: they keep the responses the same.
+- Schema changes go through a new migration (npm run db:migrate), and the migration is committed. Never edit a migration that is already committed.
+- Rules that depend on stored data (mileage, done) are checked again in store.ts, inside a transaction that locks the vehicle.
+- Tests use the test database (its name ends in \_test) and wipe it before every test. Never point tests at the development database.
+- Prisma packages stay on major version 7.
+- .env is not committed; .env.example is.
 
 ## Commands
 
@@ -101,3 +85,7 @@ Out of scope:
 - `cd web && npm run dev` - start the web app on http://localhost:3001 (start the API first)
 - `cd web && npm test` — run web tests
 - `npm run typecheck` in api/ or web/ — check types
+- `docker compose up -d --wait` — start PostgreSQL (needed for the API and its tests)
+- `cd api && npm run db:migrate` — create and apply a new migration after a schema change
+- `cd api && npm run db:deploy` — apply committed migrations
+- `cd api && npx prisma studio` — browse the data
