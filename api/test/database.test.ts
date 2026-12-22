@@ -2,6 +2,8 @@
 import { test, describe, beforeEach } from 'node:test';
 import type { TestContext } from 'node:test';
 import assert from 'node:assert';
+import request from 'supertest';
+import { createApp } from '../app.ts';
 import { createClient, prisma } from '../db/client.ts';
 import { createStore } from '../db/store.ts';
 import type { Store } from '../db/store.ts';
@@ -14,6 +16,9 @@ const taskData: Omit<Task, 'id' | 'vehicleId'> = {
   status: 'planned',
   priority: 'medium',
 };
+
+// Not done yet, but has what a done task needs.
+const planned = { ...taskData, completedAt: '2026-12-01', mileageAtCompletion: 50 };
 
 let store: Store;
 beforeEach(() => {
@@ -102,5 +107,105 @@ describe('a done task and the vehicle mileage are saved together or not at all',
     await assert.rejects(store.updateTask(id, task.id, done), /vehicle update refused/);
 
     assert.deepStrictEqual(await store.getTask(id, task.id), task);
+  });
+});
+
+// The routes check the rules before the store saves. Another request can save in between, so the
+// store checks again while it holds the lock.
+describe('a request that checked old data', () => {
+  // getVehicle and getTask of this app still answer with what was there before the change, which is
+  // what a request sees when another one saves right after its check.
+  const appThatSaw = (old: Partial<Store>) => createApp({ ...store, ...old });
+
+  test('can not lower the mileage, and saves nothing', async () => {
+    const old = await store.createVehicle(vehicleData);
+    const current = await store.updateVehicle(old.id, { mileage: 300 });
+
+    const res = await request(appThatSaw({ getVehicle: async () => old }))
+      .patch(`/vehicles/${old.id}`)
+      .send({ name: 'Renamed', mileage: 200 });
+
+    assert.strictEqual(res.status, 400);
+    assert.deepStrictEqual(res.body, { error: 'mileage can not decrease (current: 300)' });
+    assert.deepStrictEqual(await store.getVehicle(old.id), current);
+  });
+
+  test('can not leave a done task without completedAt', async () => {
+    const { id } = await store.createVehicle(vehicleData);
+    const old = (await store.createTask(id, planned))!;
+    const current = await store.updateTask(id, old.id, { completedAt: null });
+
+    const res = await request(appThatSaw({ getTask: async () => old }))
+      .patch(`/vehicles/${id}/tasks/${old.id}`)
+      .send({ status: 'done' });
+
+    assert.strictEqual(res.status, 400);
+    assert.deepStrictEqual(res.body, { error: 'completedAt is required when status is done' });
+    assert.deepStrictEqual(await store.getTask(id, old.id), current);
+  });
+
+  test('gets 404, not null, when the vehicle was deleted', async () => {
+    const old = await store.createVehicle(vehicleData);
+    await store.deleteVehicle(old.id);
+    const app = appThatSaw({ getVehicle: async () => old });
+    const tasks = `/vehicles/${old.id}/tasks`;
+
+    for (const res of [
+      await request(app).patch(`/vehicles/${old.id}`).send({ name: 'x' }),
+      await request(app).post(tasks).send(taskData),
+      await request(app).get(tasks),
+    ]) {
+      assert.strictEqual(res.status, 404);
+      assert.deepStrictEqual(res.body, { error: 'Vehicle not found' });
+    }
+  });
+
+  test('gets 404, not null, when the task was deleted', async () => {
+    const { id } = await store.createVehicle(vehicleData);
+    const old = (await store.createTask(id, taskData))!;
+    await store.deleteTask(id, old.id);
+
+    const res = await request(appThatSaw({ getTask: async () => old }))
+      .patch(`/vehicles/${id}/tasks/${old.id}`)
+      .send({ title: 'x' });
+
+    assert.strictEqual(res.status, 404);
+    assert.deepStrictEqual(res.body, { error: 'Task not found' });
+  });
+});
+
+describe('many requests at the same time', () => {
+  test('never lower the mileage', async () => {
+    const app = createApp(store);
+    const { id } = await store.createVehicle(vehicleData);
+    // Highest first: without the second check, a later and lower one overwrites it.
+    const mileages = Array.from({ length: 20 }, (_, i) => 120 - i);
+
+    const responses = await Promise.all(
+      mileages.map((mileage) => request(app).patch(`/vehicles/${id}`).send({ mileage })),
+    );
+
+    for (const res of responses) assert.ok([200, 400].includes(res.status), `status ${res.status}`);
+    assert.strictEqual((await store.getVehicle(id))!.mileage, 120);
+  });
+
+  test('never leave a done task without completedAt', async () => {
+    const app = createApp(store);
+    const { id } = await store.createVehicle(vehicleData);
+
+    for (let i = 0; i < 10; i++) {
+      const task = (await store.createTask(id, planned))!;
+      const url = `/vehicles/${id}/tasks/${task.id}`;
+
+      const responses = await Promise.all([
+        request(app).patch(url).send({ status: 'done' }),
+        request(app).patch(url).send({ completedAt: null }),
+      ]);
+
+      // Whichever is saved first, the other one would break the rule.
+      assert.deepStrictEqual(responses.map((r) => r.status).sort(), [200, 400]);
+      const saved = (await store.getTask(id, task.id))!;
+      assert.ok(saved.status !== 'done' || saved.completedAt !== undefined);
+    }
   });
 });

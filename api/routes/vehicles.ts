@@ -1,7 +1,7 @@
 import express from 'express';
 import type { Store } from '../db/store.ts';
 import type { Task } from '../types.ts';
-import { validateVehicle } from '../validation.ts';
+import { checkMileage, validateVehicle } from '../validation.ts';
 
 // Money totals are rounded to 2 decimals, so 0.1 + 0.2 reports 0.3. Only the total is rounded.
 // A task without that cost counts as 0.
@@ -41,10 +41,12 @@ export function vehiclesRouter(store: Store) {
     if (!vehicle) return res.status(404).json({ error: 'Vehicle not found' });
     const { value, error } = validateVehicle(req.body, { partial: true });
     if (error !== undefined) return res.status(400).json({ error });
-    if (value.mileage !== undefined && value.mileage < vehicle.mileage) {
-      return res.status(400).json({ error: `mileage can not decrease (current: ${vehicle.mileage})` });
-    }
-    res.json(await store.updateVehicle(req.params.id, value));
+    const mileageError = checkMileage(vehicle.mileage, value.mileage);
+    if (mileageError) return res.status(400).json({ error: mileageError });
+    const updated = await store.updateVehicle(req.params.id, value);
+    // null: deleted after the check above.
+    if (!updated) return res.status(404).json({ error: 'Vehicle not found' });
+    res.json(updated);
   });
 
   router.delete('/:id', async (req, res) => {

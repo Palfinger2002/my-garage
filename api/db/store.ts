@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient, Task as TaskRow, Vehicle as VehicleRow } from '../generated/prisma/client.ts';
 import type { Task, TaskPatch, Vehicle, VehiclePatch } from '../types.ts';
+import { checkDoneTask, checkMileage, RuleError } from '../validation.ts';
 import { prisma } from './client.ts';
 
 export type Store = ReturnType<typeof createStore>;
@@ -68,11 +69,11 @@ function toTask(row: TaskRow): Task {
 }
 
 // Locks the vehicle's row until the transaction ends, so changes to one vehicle and its tasks
-// happen one at a time. Returns false if there is no such vehicle.
+// happen one at a time. Returns what is in the row now, or null if there is no such vehicle.
 // Always lock the vehicle before touching its tasks: one order for everyone means no deadlocks.
-async function lockVehicle(tx: Prisma.TransactionClient, id: string): Promise<boolean> {
-  const rows = await tx.$queryRaw<unknown[]>`SELECT "id" FROM "Vehicle" WHERE "id" = ${id} FOR UPDATE`;
-  return rows.length > 0;
+async function lockVehicle(tx: Prisma.TransactionClient, id: string): Promise<{ mileage: number } | null> {
+  const rows = await tx.$queryRaw<{ mileage: number }[]>`SELECT "mileage" FROM "Vehicle" WHERE "id" = ${id} FOR UPDATE`;
+  return rows[0] ?? null;
 }
 
 // A done task is service history. If it was done at a higher mileage than the vehicle shows, the
@@ -105,9 +106,14 @@ export function createStore(db: PrismaClient = prisma) {
       return row ? toVehicle(row) : null;
     },
 
+    // Throws RuleError if the patch lowers the mileage. The route checks this too, but another
+    // request can save between that check and this one.
     async updateVehicle(id: string, patch: VehiclePatch): Promise<Vehicle | null> {
       return db.$transaction(async (tx) => {
-        if (!(await lockVehicle(tx, id))) return null;
+        const current = await lockVehicle(tx, id);
+        if (!current) return null;
+        const error = checkMileage(current.mileage, patch.mileage);
+        if (error) throw new RuleError(error);
         return toVehicle(await tx.vehicle.update({ where: { id }, data: pick(patch, VEHICLE_FIELDS) }));
       });
     },
@@ -141,10 +147,15 @@ export function createStore(db: PrismaClient = prisma) {
       return row ? toTask(row) : null;
     },
 
+    // Throws RuleError if the task would be done without the fields it needs (checked again here
+    // for the same reason as in updateVehicle).
     async updateTask(vehicleId: string, taskId: string, patch: TaskPatch): Promise<Task | null> {
       return db.$transaction(async (tx) => {
         if (!(await lockVehicle(tx, vehicleId))) return null;
-        if (!(await tx.task.findFirst({ where: { id: taskId, vehicleId } }))) return null;
+        const current = await tx.task.findFirst({ where: { id: taskId, vehicleId } });
+        if (!current) return null;
+        const error = checkDoneTask({ ...toTask(current), ...patch });
+        if (error) throw new RuleError(error);
         const row = await tx.task.update({ where: { id: taskId }, data: taskColumns(patch) });
         await raiseVehicleMileage(tx, row);
         return toTask(row);
