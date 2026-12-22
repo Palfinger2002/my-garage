@@ -9,8 +9,8 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "start": "node server.ts",
-    "dev": "node --watch server.ts",
+    "start": "node --env-file-if-exists=.env server.ts",
+    "dev": "node --env-file-if-exists=.env --watch server.ts",
     "pretest": "node test/prepare.ts",
     "test": "node --import ./test/setup.ts --test --test-concurrency=1 \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
