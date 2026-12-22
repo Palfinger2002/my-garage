@@ -1,6 +1,7 @@
 node_modules/
 .next/
 next-env.d.ts
+api/generated/
 *.tsbuildinfo
 .env
 .env.local

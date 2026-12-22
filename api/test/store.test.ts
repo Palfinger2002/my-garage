@@ -1,7 +1,9 @@
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert';
+import { createClient } from '../db/client.ts';
 import { createStore } from '../db/store.ts';
 import type { Store } from '../db/store.ts';
+import { secondTestDatabaseUrl } from './env.ts';
 import type { Task, Vehicle } from '../types.ts';
 
 // What the store takes on create: a validated body with its defaults filled in.
@@ -451,9 +453,12 @@ describe('saving a done task raises the vehicle mileage', () => {
 });
 
 describe('isolation', () => {
-  test('two stores created with createStore() do not share data', async () => {
+  test('two stores created with createStore() do not share data', async (t) => {
     const s1 = createStore();
-    const s2 = createStore();
+    // Two stores are separate when their databases are: the second one gets the second test database.
+    const db = createClient(secondTestDatabaseUrl);
+    t.after(() => db.$disconnect());
+    const s2 = createStore(db);
 
     const v = await s1.createVehicle(vehicleData());
     await s1.createTask(v.id, taskData());

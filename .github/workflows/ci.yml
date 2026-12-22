@@ -11,6 +11,23 @@ permissions:
 jobs:
   api:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: garage
+          POSTGRES_PASSWORD: garage
+          POSTGRES_DB: garage
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U garage -d garage"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgresql://garage:garage@127.0.0.1:5432/garage
+      TEST_DATABASE_URL: postgresql://garage:garage@127.0.0.1:5432/garage_test
     defaults:
       run:
         working-directory: api
@@ -24,6 +41,7 @@ jobs:
       # One lockfile for the whole repo, so packages are installed from the root.
       - run: npm ci
         working-directory: .
+      # "npm test" first creates the test databases and applies the migrations (pretest).
       - run: npm test
       - run: npm run typecheck
 

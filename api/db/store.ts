@@ -1,101 +1,174 @@
 import { randomUUID } from 'node:crypto';
+import type { Prisma, PrismaClient, Task as TaskRow, Vehicle as VehicleRow } from '../generated/prisma/client.ts';
 import type { Task, TaskPatch, Vehicle, VehiclePatch } from '../types.ts';
+import { checkDoneTask, checkMileage, RuleError } from '../validation.ts';
+import { prisma } from './client.ts';
 
 export type Store = ReturnType<typeof createStore>;
 
-export function createStore() {
-  const vehicles = new Map<string, Vehicle>();
-  const tasks = new Map<string, Task>(); // taskId -> task
+// The fields a caller may write. id and vehicleId are not here, so the ones in the data or in a
+// patch are ignored.
+const VEHICLE_FIELDS = ['type', 'name', 'make', 'model', 'year', 'mileage'] as const;
+const TASK_FIELDS = [
+  'title',
+  'category',
+  'status',
+  'priority',
+  'estimatedCost',
+  'actualCost',
+  'completedAt',
+  'mileageAtCompletion',
+  'notes',
+] as const;
 
-  const copy = <T extends object>(obj: T): T => ({ ...obj });
+// Keeps only the listed fields. For Prisma, a field that is left out is not changed, and null
+// empties the column.
+function pick<T extends object, K extends keyof T>(data: T, fields: readonly K[]): Pick<T, K> {
+  return Object.fromEntries(fields.filter((f) => f in data).map((f) => [f, data[f]])) as Pick<T, K>;
+}
 
-  // Merges a patch into a stored object. A null in the patch means "remove this field", so a
-  // stored object never holds null. The fixed fields (id, vehicleId) always win, even over a null.
-  // Validation (which fields may be null) is the routes' job.
-  function applyPatch(target: object, patch: object, fixed: object) {
-    Object.assign(target, patch, fixed);
-    for (const [field, value] of Object.entries(patch)) {
-      if (value === null && !(field in fixed)) delete (target as Record<string, unknown>)[field];
-    }
-  }
+// The columns to write for a task. A mileageAtCompletion that is not a finite number is saved as
+// not set: the database would reject it.
+function taskColumns<T extends TaskPatch>(data: T) {
+  const columns = pick(data, TASK_FIELDS);
+  const mileage: unknown = columns.mileageAtCompletion;
+  if (mileage !== undefined && !Number.isFinite(mileage)) columns.mileageAtCompletion = null as T['mileageAtCompletion'];
+  return columns;
+}
 
-  function findTask(vehicleId: string, taskId: string): Task | null {
-    const task = tasks.get(taskId);
-    return task && task.vehicleId === vehicleId ? task : null;
-  }
+// An empty column (NULL) is a field that is not set: the API leaves it out, it never sends null.
+// Every returned field is listed, so the internal "seq" column stays inside.
+function toVehicle(row: VehicleRow): Vehicle {
+  const vehicle: Vehicle = {
+    id: row.id,
+    type: row.type as Vehicle['type'],
+    name: row.name,
+    make: row.make,
+    model: row.model,
+    mileage: row.mileage,
+  };
+  if (row.year !== null) vehicle.year = row.year;
+  return vehicle;
+}
 
-  // A done task is service history. If it was done at a higher mileage than the vehicle shows, the
-  // vehicle has been driven that far, so raise it. Never lowers (past records are allowed), and never
-  // writes a non-number. Done here, not in the routes, so a task and its vehicle can't get out of step.
-  function raiseVehicleMileage(task: Task) {
-    if (task.status !== 'done') return;
-    const { mileageAtCompletion } = task;
-    if (typeof mileageAtCompletion !== 'number' || !Number.isFinite(mileageAtCompletion)) return;
-    const vehicle = vehicles.get(task.vehicleId);
-    if (vehicle && !(vehicle.mileage >= mileageAtCompletion)) vehicle.mileage = mileageAtCompletion;
-  }
+function toTask(row: TaskRow): Task {
+  const task: Task = {
+    id: row.id,
+    vehicleId: row.vehicleId,
+    title: row.title,
+    category: row.category as Task['category'],
+    status: row.status as Task['status'],
+    priority: row.priority as Task['priority'],
+  };
+  if (row.estimatedCost !== null) task.estimatedCost = row.estimatedCost;
+  if (row.actualCost !== null) task.actualCost = row.actualCost;
+  if (row.completedAt !== null) task.completedAt = row.completedAt;
+  if (row.mileageAtCompletion !== null) task.mileageAtCompletion = row.mileageAtCompletion;
+  if (row.notes !== null) task.notes = row.notes;
+  return task;
+}
 
+// Locks the vehicle's row until the transaction ends, so changes to one vehicle and its tasks
+// happen one at a time. Returns what is in the row now, or null if there is no such vehicle.
+// Always lock the vehicle before touching its tasks: one order for everyone means no deadlocks.
+async function lockVehicle(tx: Prisma.TransactionClient, id: string): Promise<{ mileage: number } | null> {
+  const rows = await tx.$queryRaw<{ mileage: number }[]>`SELECT "mileage" FROM "Vehicle" WHERE "id" = ${id} FOR UPDATE`;
+  return rows[0] ?? null;
+}
+
+// A done task is service history. If it was done at a higher mileage than the vehicle shows, the
+// vehicle has been driven that far, so raise it. Never lowers (past records are allowed).
+// Done here, not in the routes, in the same transaction as the task.
+async function raiseVehicleMileage(tx: Prisma.TransactionClient, task: TaskRow) {
+  const { status, mileageAtCompletion, vehicleId } = task;
+  if (status !== 'done' || mileageAtCompletion === null) return;
+  await tx.vehicle.updateMany({
+    where: { id: vehicleId, mileage: { lt: mileageAtCompletion } },
+    data: { mileage: mileageAtCompletion },
+  });
+}
+
+export function createStore(db: PrismaClient = prisma) {
   return {
     // data is a validated body with the defaults filled in (mileage).
     async createVehicle(data: Omit<Vehicle, 'id'>): Promise<Vehicle> {
-      const vehicle = { ...data, id: randomUUID() };
-      vehicles.set(vehicle.id, vehicle);
-      return copy(vehicle);
+      const row = await db.vehicle.create({ data: { ...pick(data, VEHICLE_FIELDS), id: randomUUID() } });
+      return toVehicle(row);
     },
 
     async listVehicles(): Promise<Vehicle[]> {
-      return [...vehicles.values()].map(copy);
+      const rows = await db.vehicle.findMany({ orderBy: { seq: 'asc' } });
+      return rows.map(toVehicle);
     },
 
     async getVehicle(id: string): Promise<Vehicle | null> {
-      const vehicle = vehicles.get(id);
-      return vehicle ? copy(vehicle) : null;
+      const row = await db.vehicle.findUnique({ where: { id } });
+      return row ? toVehicle(row) : null;
     },
 
+    // Throws RuleError if the patch lowers the mileage. The route checks this too, but another
+    // request can save between that check and this one.
     async updateVehicle(id: string, patch: VehiclePatch): Promise<Vehicle | null> {
-      const vehicle = vehicles.get(id);
-      if (!vehicle) return null;
-      applyPatch(vehicle, patch, { id });
-      return copy(vehicle);
+      return db.$transaction(async (tx) => {
+        const current = await lockVehicle(tx, id);
+        if (!current) return null;
+        const error = checkMileage(current.mileage, patch.mileage);
+        if (error) throw new RuleError(error);
+        return toVehicle(await tx.vehicle.update({ where: { id }, data: pick(patch, VEHICLE_FIELDS) }));
+      });
     },
 
+    // The database deletes the vehicle's tasks with it (onDelete: Cascade).
     async deleteVehicle(id: string): Promise<boolean> {
-      if (!vehicles.delete(id)) return false;
-      for (const [taskId, task] of tasks) {
-        if (task.vehicleId === id) tasks.delete(taskId);
-      }
-      return true;
+      const { count } = await db.vehicle.deleteMany({ where: { id } });
+      return count > 0;
     },
 
     // data is a validated body with the defaults filled in (status, priority).
     async createTask(vehicleId: string, data: Omit<Task, 'id' | 'vehicleId'>): Promise<Task | null> {
-      if (!vehicles.has(vehicleId)) return null;
-      const task = { ...data, id: randomUUID(), vehicleId };
-      tasks.set(task.id, task);
-      raiseVehicleMileage(task);
-      return copy(task);
+      return db.$transaction(async (tx) => {
+        if (!(await lockVehicle(tx, vehicleId))) return null;
+        const row = await tx.task.create({ data: { ...taskColumns(data), id: randomUUID(), vehicleId } });
+        await raiseVehicleMileage(tx, row);
+        return toTask(row);
+      });
     },
 
     async listTasks(vehicleId: string): Promise<Task[] | null> {
-      if (!vehicles.has(vehicleId)) return null;
-      return [...tasks.values()].filter((t) => t.vehicleId === vehicleId).map(copy);
+      const vehicle = await db.vehicle.findUnique({
+        where: { id: vehicleId },
+        include: { tasks: { orderBy: { seq: 'asc' } } },
+      });
+      return vehicle ? vehicle.tasks.map(toTask) : null;
     },
 
     async getTask(vehicleId: string, taskId: string): Promise<Task | null> {
-      const task = findTask(vehicleId, taskId);
-      return task ? copy(task) : null;
+      const row = await db.task.findFirst({ where: { id: taskId, vehicleId } });
+      return row ? toTask(row) : null;
     },
 
+    // Throws RuleError if the task would be done without the fields it needs (checked again here
+    // for the same reason as in updateVehicle).
     async updateTask(vehicleId: string, taskId: string, patch: TaskPatch): Promise<Task | null> {
-      const task = findTask(vehicleId, taskId);
-      if (!task) return null;
-      applyPatch(task, patch, { id: taskId, vehicleId });
-      raiseVehicleMileage(task);
-      return copy(task);
+      return db.$transaction(async (tx) => {
+        if (!(await lockVehicle(tx, vehicleId))) return null;
+        const current = await tx.task.findFirst({ where: { id: taskId, vehicleId } });
+        if (!current) return null;
+        const error = checkDoneTask({ ...toTask(current), ...patch });
+        if (error) throw new RuleError(error);
+        const row = await tx.task.update({ where: { id: taskId }, data: taskColumns(patch) });
+        await raiseVehicleMileage(tx, row);
+        return toTask(row);
+      });
     },
 
+    // Takes the lock too, so a task can't disappear in the middle of updateTask.
     async deleteTask(vehicleId: string, taskId: string): Promise<boolean> {
-      return findTask(vehicleId, taskId) ? tasks.delete(taskId) : false;
+      return db.$transaction(async (tx) => {
+        if (!(await lockVehicle(tx, vehicleId))) return false;
+        const { count } = await tx.task.deleteMany({ where: { id: taskId, vehicleId } });
+        return count > 0;
+      });
     },
   };
 }

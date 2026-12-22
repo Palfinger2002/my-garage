@@ -23,11 +23,16 @@ export function tasksRouter(store: Store) {
     if (error !== undefined) return res.status(400).json({ error });
     const doneError = checkDoneTask(value);
     if (doneError) return res.status(400).json({ error: doneError });
-    res.status(201).json(await store.createTask(req.params.vehicleId, value));
+    const task = await store.createTask(req.params.vehicleId, value);
+    // null: the vehicle was deleted after the check in router.use.
+    if (!task) return res.status(404).json({ error: 'Vehicle not found' });
+    res.status(201).json(task);
   });
 
   router.get('/', async (req: Request<TaskParams>, res: Response) => {
-    res.json(await store.listTasks(req.params.vehicleId));
+    const tasks = await store.listTasks(req.params.vehicleId);
+    if (!tasks) return res.status(404).json({ error: 'Vehicle not found' });
+    res.json(tasks);
   });
 
   router.get('/:taskId', async (req: Request<TaskParams>, res: Response) => {
@@ -44,7 +49,9 @@ export function tasksRouter(store: Store) {
     if (error !== undefined) return res.status(400).json({ error });
     const doneError = checkDoneTask({ ...task, ...value });
     if (doneError) return res.status(400).json({ error: doneError });
-    res.json(await store.updateTask(vehicleId, taskId, value));
+    const updated = await store.updateTask(vehicleId, taskId, value);
+    if (!updated) return res.status(404).json({ error: 'Task not found' });
+    res.json(updated);
   });
 
   router.delete('/:taskId', async (req: Request<TaskParams>, res: Response) => {

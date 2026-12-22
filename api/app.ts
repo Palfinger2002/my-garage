@@ -3,6 +3,7 @@ import type { ErrorRequestHandler } from 'express';
 import { createStore } from './db/store.ts';
 import { vehiclesRouter } from './routes/vehicles.ts';
 import { tasksRouter } from './routes/tasks.ts';
+import { RuleError } from './validation.ts';
 
 export function createApp(store = createStore()) {
   const app = express();
@@ -19,6 +20,11 @@ export function createApp(store = createStore()) {
   // Express knows an error handler by its 4 parameters, so next stays even though it is unused.
   // ErrorRequestHandler types err as any: it can be anything that was thrown.
   const handleError: ErrorRequestHandler = (err, req, res, next) => {
+    // A rule that failed while saving: the same 400 as from the route's own check.
+    if (err instanceof RuleError) {
+      res.status(400).json({ error: err.message });
+      return;
+    }
     const status = err.status >= 400 && err.status < 500 ? err.status : 500;
     if (status === 500) console.error(err);
     res.status(status).json({ error: status === 500 ? 'Internal server error' : 'Invalid request body' });

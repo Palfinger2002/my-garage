@@ -1,0 +1,52 @@
+// The database tables. The rules for each field are in shared/schemas.ts, not here.
+//
+// Column types are chosen so the API returns exactly what it was sent:
+//   Float  (double precision) is the same type as a JS number. Decimal would come back as a string,
+//          and Int would reject a mileage like 100.5.
+//   String for completedAt: a date column would change the format ("2026-12-01", "+02:00").
+//   String for type, category, status and priority: their values are listed once, in shared/options.ts.
+
+generator client {
+  provider = "prisma-client"
+  // Not in node_modules: Node doesn't strip types there.
+  output   = "../generated/prisma"
+
+  // The files import each other as ./x.ts, so Node can run them without a build.
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Vehicle {
+  id      String @id
+  // The order of creation, for lists. Never returned by the API.
+  seq     Int    @unique @default(autoincrement())
+  type    String
+  name    String
+  make    String
+  model   String
+  year    Int?
+  mileage Float  @default(0)
+  tasks   Task[]
+}
+
+model Task {
+  id                  String  @id
+  // Same as in Vehicle.
+  seq                 Int     @unique @default(autoincrement())
+  vehicleId           String
+  title               String
+  category            String
+  status              String
+  priority            String
+  estimatedCost       Float?
+  actualCost          Float?
+  completedAt         String?
+  mileageAtCompletion Float?
+  notes               String?
+  vehicle             Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([vehicleId])
+}
