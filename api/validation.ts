@@ -38,24 +38,3 @@ export function validateTask(
 ): Result<Omit<Task, 'id' | 'vehicleId'> | TaskPatch> {
   return partial ? toResult(taskPatchSchema.safeParse(body)) : toResult(newTaskSchema.safeParse(body));
 }
-
-// A business rule that failed while saving (see db/store.ts). app.ts answers it with 400.
-export class RuleError extends Error {}
-
-// A vehicle's mileage can't decrease. next is undefined when the change doesn't touch it.
-export function checkMileage(current: number, next: number | undefined): string | null {
-  if (next === undefined || next >= current) return null;
-  return `mileage can not decrease (current: ${current})`;
-}
-
-// A done task is the service history, so it must say when and at what mileage. Takes the whole task
-// as it will be saved (on PATCH: existing task + patch). Returns an error message or null.
-// Checks "is it there", not truthiness, so mileageAtCompletion 0 is fine. A null from the patch
-// means the field is being removed, so it counts as missing (== null covers undefined and null).
-export function checkDoneTask(task: Pick<TaskPatch, 'status' | 'completedAt' | 'mileageAtCompletion'>): string | null {
-  if (task.status !== 'done') return null;
-  for (const field of ['completedAt', 'mileageAtCompletion'] as const) {
-    if (task[field] == null) return `${field} is required when status is done`;
-  }
-  return null;
-}

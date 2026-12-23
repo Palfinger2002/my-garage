@@ -10,7 +10,8 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - `shared/` — Zod schemas and types used by both apps, imported as `@my-garage/shared`. No build step.
 - The three folders are npm workspaces: one `package-lock.json` and one `node_modules`, at the root.
 - Every field is described once, in a Zod schema in shared/. Types come from the schemas (z.infer); don't write them by hand.
-- The API validates request bodies with the shared schemas (api/validation.ts).
+- The API has three layers: `api/routes/` (HTTP only) -> `api/services/` (business rules) -> `api/db/store.ts` (database).
+- The API validates request bodies with the shared schemas (api/validation.ts, called by the services).
 - Data lives in PostgreSQL 18 (Docker, compose.yaml), accessed through Prisma 7.
 - Schema: api/prisma/schema.prisma. The generated client in api/generated/ is not committed.
 
@@ -56,6 +57,26 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Tests: pure helpers (grouping tasks by status, formatting money) with node:test.
   The UI is checked by hand.
 
+## Current version: service layer
+
+In scope:
+
+- New folder `api/services` with services for vehicles and tasks.
+- Routes handle only HTTP: they read params and body, call a service, and turn the result into a status code and JSON.
+- Services hold the business rules: validation with the schemas, the done rule, the mileage rule, the spent/planned summary, and deciding when something is not found.
+- `store.ts` work only with database. No business rules and no direct calls to store.
+- Rules that depend on stored data are still checked under the vehicle lock, in the same transaction as the save. The plan proposes how.
+- The plan proposes how a service reports "not found" and "rule broken", so routes answer 404 or 400 with the same texts as now.
+- All 401 existing tests pass without changes.. New tests check the services directly, without HTTP.
+
+Out of scope:
+
+- Any change in API behaviour: status codes, error texts, responses.
+- New business rules (future dates, correcting a wrong mileage): that is the next step.
+- Changes to the database schema or migrations.
+- `web/` and `shared/`.
+- New packages.
+
 ## Rules
 
 - All data access goes through api/db/store.ts
@@ -72,7 +93,10 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - API responses never contain null; numbers stay numbers; completedAt is returned exactly as sent.
 - Don't change column types in schema.prisma without asking: they keep the responses the same.
 - Schema changes go through a new migration (npm run db:migrate), and the migration is committed. Never edit a migration that is already committed.
-- Rules that depend on stored data (mileage, done) are checked again in store.ts, inside a transaction that locks the vehicle.
+- Services throw `NotFoundError` or `RuleError` (api/services/errors.ts); app.ts answers them with 404 and 400.
+- Rules that depend on stored data (mileage, done) live in the services. The service passes the rule to the store as `check`,
+  and the store runs it in the transaction that locks the vehicle, before saving.
+- The one business rule in store.ts: saving a done task raises the vehicle's mileage, in the same transaction.
 - Tests use the test database (its name ends in _test) and wipe it before every test. Never point tests at the development database.
 - Prisma packages stay on major version 7.
 - .env is not committed; .env.example is.
