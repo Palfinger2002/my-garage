@@ -41,7 +41,7 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Import only types from `@my-garage/shared` in web/ (a normal import sends Zod to the browser). The lists for
   selects come from `@my-garage/shared/options`.
 - Pages and their data loading live next to the route: `app/<route>/_components/`
-  (e.g. app/vehicles/[id]/_components/VehicleView.tsx).
+  (e.g. app/vehicles/[id]/\_components/VehicleView.tsx).
 - Reusable components live in web/components, grouped by feature: garage/, vehicle/, tasks/, shared/.
   A feature folder may import from components/shared/, but not from another feature.
 - Form fields shared by the add and edit forms live in one component (e.g. tasks/TaskFields).
@@ -55,6 +55,26 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - API errors ({ error }) are shown to the user.
 - Tests: pure helpers (grouping tasks by status, formatting money) with node:test.
   The UI is checked by hand.
+
+## Current version: service layer
+
+In scope:
+
+- New folder `api/services` with services for vehicles and tasks.
+- Routes handle only HTTP: they read params and body, call a service, and turn the result into a status code and JSON.
+- Services hold the business rules: validation with the schemas, the done rule, the mileage rule, the spent/planned summary, and deciding when something is not found.
+- `store.ts` work only with database. No business rules and no direct calls to store.
+- Rules that depend on stored data are still checked under the vehicle lock, in the same transaction as the save. The plan proposes how.
+- The plan proposes how a service reports "not found" and "rule broken", so routes answer 404 or 400 with the same texts as now.
+- All 401 existing tests pass without changes.. New tests check the services directly, without HTTP.
+
+Out of scope:
+
+- Any change in API behaviour: status codes, error texts, responses.
+- New business rules (future dates, correcting a wrong mileage): that is the next step.
+- Changes to the database schema or migrations.
+- `web/` and `shared/`.
+- New packages.
 
 ## Rules
 
@@ -73,7 +93,7 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Don't change column types in schema.prisma without asking: they keep the responses the same.
 - Schema changes go through a new migration (npm run db:migrate), and the migration is committed. Never edit a migration that is already committed.
 - Rules that depend on stored data (mileage, done) are checked again in store.ts, inside a transaction that locks the vehicle.
-- Tests use the test database (its name ends in _test) and wipe it before every test. Never point tests at the development database.
+- Tests use the test database (its name ends in \_test) and wipe it before every test. Never point tests at the development database.
 - Prisma packages stay on major version 7.
 - .env is not committed; .env.example is.
 
