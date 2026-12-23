@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient, Task as TaskRow, Vehicle as VehicleRow } from '../generated/prisma/client.ts';
 import type { Task, TaskPatch, Vehicle, VehiclePatch } from '../types.ts';
-import { checkDoneTask, checkMileage, RuleError } from '../validation.ts';
+import { RuleError } from '../services/errors.ts';
+import { checkDoneTask } from '../validation.ts';
 import { prisma } from './client.ts';
 
 export type Store = ReturnType<typeof createStore>;
@@ -106,14 +107,17 @@ export function createStore(db: PrismaClient = prisma) {
       return row ? toVehicle(row) : null;
     },
 
-    // Throws RuleError if the patch lowers the mileage. The route checks this too, but another
-    // request can save between that check and this one.
-    async updateVehicle(id: string, patch: VehiclePatch): Promise<Vehicle | null> {
+    // check gets what is saved now, while the vehicle is locked: nobody can change it before this
+    // save. If check throws, nothing is saved and the caller gets that error.
+    async updateVehicle(
+      id: string,
+      patch: VehiclePatch,
+      check?: (current: { mileage: number }) => void,
+    ): Promise<Vehicle | null> {
       return db.$transaction(async (tx) => {
         const current = await lockVehicle(tx, id);
         if (!current) return null;
-        const error = checkMileage(current.mileage, patch.mileage);
-        if (error) throw new RuleError(error);
+        check?.(current);
         return toVehicle(await tx.vehicle.update({ where: { id }, data: pick(patch, VEHICLE_FIELDS) }));
       });
     },
@@ -147,8 +151,8 @@ export function createStore(db: PrismaClient = prisma) {
       return row ? toTask(row) : null;
     },
 
-    // Throws RuleError if the task would be done without the fields it needs (checked again here
-    // for the same reason as in updateVehicle).
+    // Throws RuleError if the task would be done without the fields it needs (checked again here,
+    // because another request can save after the route's check).
     async updateTask(vehicleId: string, taskId: string, patch: TaskPatch): Promise<Task | null> {
       return db.$transaction(async (tx) => {
         if (!(await lockVehicle(tx, vehicleId))) return null;

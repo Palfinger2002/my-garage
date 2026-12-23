@@ -3,13 +3,16 @@ import type { ErrorRequestHandler } from 'express';
 import { createStore } from './db/store.ts';
 import { vehiclesRouter } from './routes/vehicles.ts';
 import { tasksRouter } from './routes/tasks.ts';
-import { RuleError } from './validation.ts';
+import { NotFoundError, RuleError } from './services/errors.ts';
+import { createVehicleService } from './services/vehicles.ts';
 
 export function createApp(store = createStore()) {
+  const vehicles = createVehicleService(store);
+
   const app = express();
   app.use(express.json());
 
-  app.use('/vehicles', vehiclesRouter(store));
+  app.use('/vehicles', vehiclesRouter(vehicles));
   app.use('/vehicles/:vehicleId/tasks', tasksRouter(store));
 
   app.use((req, res) => {
@@ -20,7 +23,11 @@ export function createApp(store = createStore()) {
   // Express knows an error handler by its 4 parameters, so next stays even though it is unused.
   // ErrorRequestHandler types err as any: it can be anything that was thrown.
   const handleError: ErrorRequestHandler = (err, req, res, next) => {
-    // A rule that failed while saving: the same 400 as from the route's own check.
+    // What a service refused (see services/errors.ts).
+    if (err instanceof NotFoundError) {
+      res.status(404).json({ error: err.message });
+      return;
+    }
     if (err instanceof RuleError) {
       res.status(400).json({ error: err.message });
       return;
