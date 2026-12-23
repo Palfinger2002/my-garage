@@ -4,16 +4,18 @@ import { createStore } from './db/store.ts';
 import { vehiclesRouter } from './routes/vehicles.ts';
 import { tasksRouter } from './routes/tasks.ts';
 import { NotFoundError, RuleError } from './services/errors.ts';
+import { createTaskService } from './services/tasks.ts';
 import { createVehicleService } from './services/vehicles.ts';
 
 export function createApp(store = createStore()) {
   const vehicles = createVehicleService(store);
+  const tasks = createTaskService(store);
 
   const app = express();
   app.use(express.json());
 
   app.use('/vehicles', vehiclesRouter(vehicles));
-  app.use('/vehicles/:vehicleId/tasks', tasksRouter(store));
+  app.use('/vehicles/:vehicleId/tasks', tasksRouter(vehicles, tasks));
 
   app.use((req, res) => {
     res.status(404).json({ error: 'Not found' });
