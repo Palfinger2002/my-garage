@@ -25,6 +25,8 @@ What this commit should do: $ARGUMENTS
 
 !`npm test --prefix web 2>&1 | grep -E "(tests|pass|fail) [0-9]+|✖" || true`
 
+!`npm run typecheck --prefix api 2>&1 | tail -n 20 || true`
+
 !`npm run typecheck --prefix web 2>&1 | tail -n 20 || true`
 
 If the typecheck output shows any error, the verdict is "needs changes".
