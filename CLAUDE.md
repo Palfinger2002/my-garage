@@ -40,8 +40,8 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Types for Vehicle, Task and the summary come from `shared/schemas.ts`. `web/lib/types.ts` only re-exports them.
 - Import only types from `@my-garage/shared` in web/ (a normal import sends Zod to the browser). The lists for
   selects come from `@my-garage/shared/options`.
-- Pages and their data loading live next to the route: `app/<route>/\_components/`
-  (e.g. app/vehicles/[id]/\_components/VehicleView.tsx).
+- Pages and their data loading live next to the route: `app/<route>/_components/`
+  (e.g. app/vehicles/[id]/_components/VehicleView.tsx).
 - Reusable components live in web/components, grouped by feature: garage/, vehicle/, tasks/, shared/.
   A feature folder may import from components/shared/, but not from another feature.
 - Form fields shared by the add and edit forms live in one component (e.g. tasks/TaskFields).
@@ -73,7 +73,7 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Don't change column types in schema.prisma without asking: they keep the responses the same.
 - Schema changes go through a new migration (npm run db:migrate), and the migration is committed. Never edit a migration that is already committed.
 - Rules that depend on stored data (mileage, done) are checked again in store.ts, inside a transaction that locks the vehicle.
-- Tests use the test database (its name ends in \_test) and wipe it before every test. Never point tests at the development database.
+- Tests use the test database (its name ends in _test) and wipe it before every test. Never point tests at the development database.
 - Prisma packages stay on major version 7.
 - .env is not committed; .env.example is.
 
