@@ -64,7 +64,20 @@ function isIsoDateOrTimestamp(v: string): boolean {
 }
 
 const DATE_ERROR = 'completedAt must be an ISO date (YYYY-MM-DD) or timestamp';
-const isoDate = z.string({ error: DATE_ERROR }).refine(isIsoDateOrTimestamp, { error: DATE_ERROR });
+
+// Tomorrow in UTC is still allowed: in timezones ahead of UTC it can already be today.
+// Calculated on every check, like the year limit. Date.parse reads YYYY-MM-DD as midnight UTC.
+function isNotInFuture(v: string): boolean {
+  const now = new Date();
+  const dayAfterTomorrow = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 2);
+  return Date.parse(v) < dayAfterTomorrow;
+}
+
+// A value that is not a date can fail both checks; the first error is the one reported.
+const isoDate = z
+  .string({ error: DATE_ERROR })
+  .refine(isIsoDateOrTimestamp, { error: DATE_ERROR })
+  .refine(isNotInFuture, { error: 'completedAt can not be in the future' });
 
 const bodyError = { error: 'Request body must be a JSON object' };
 

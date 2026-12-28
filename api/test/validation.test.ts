@@ -160,3 +160,51 @@ describe('valid values', () => {
     });
   });
 });
+
+describe('completedAt can not be in the future', () => {
+  const FUTURE = 'completedAt can not be in the future';
+  const checkBoth = (completedAt: string, error?: string) => {
+    const created = validateTask({ ...task, completedAt });
+    const patched = validateTask({ completedAt }, { partial: true });
+    if (error !== undefined) {
+      assert.deepStrictEqual(created, { error }, completedAt);
+      assert.deepStrictEqual(patched, { error }, completedAt);
+    } else {
+      assert.strictEqual(created.value?.completedAt, completedAt);
+      assert.deepStrictEqual(patched, { value: { completedAt } });
+    }
+  };
+
+  // Tomorrow (UTC) is allowed: in timezones ahead of UTC it can already be today.
+  test('the end of tomorrow in UTC is the limit, on create and patch', (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date('2040-06-15T18:00:00Z') });
+
+    for (const allowed of [
+      '2040-06-15',
+      '2040-06-16',
+      '2040-06-16T23:59:59.999Z',
+      '2040-06-17T00:30:00+02:00', // still June 16 in UTC
+    ]) {
+      checkBoth(allowed);
+    }
+    for (const future of [
+      '2040-06-17',
+      '2040-06-17T00:00:00Z',
+      '2040-06-16T23:30:00-02:00', // already June 17 in UTC
+      '2041-01-01',
+    ]) {
+      checkBoth(future, FUTURE);
+    }
+  });
+
+  test('the limit follows the current date, it is not fixed when the server starts', (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date('2040-12-30T23:59:59Z') });
+    checkBoth('2041-01-01', FUTURE);
+    t.mock.timers.setTime(new Date('2040-12-31T00:00:00Z').getTime());
+    checkBoth('2041-01-01');
+  });
+
+  test('an impossible future date is reported as a wrong date', () => {
+    checkBoth('9999-02-30', COMPLETED_AT);
+  });
+});

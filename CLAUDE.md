@@ -57,7 +57,7 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Tests: pure helpers (grouping tasks by status, formatting money) with node:test.
   The UI is checked by hand.
 
-## Current version:
+## Current version: knowm limitations
 
 In scope:
 
