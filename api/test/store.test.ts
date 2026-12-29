@@ -16,6 +16,7 @@ type TaskData = Omit<Task, 'id' | 'vehicleId'>;
 //   listVehicles()                            -> vehicle[]
 //   getVehicle(id)                            -> vehicle | null
 //   updateVehicle(id, patch)                  -> vehicle | null
+//   correctMileage(id, mileage, check)        -> vehicle | null
 //   deleteVehicle(id)                         -> true | false   (cascades to its tasks)
 //   createTask(vehicleId, data)               -> task | null    (null if vehicle unknown)
 //   listTasks(vehicleId)                      -> task[] | null  (null if vehicle unknown)
@@ -449,6 +450,65 @@ describe('saving a done task raises the vehicle mileage', () => {
   test('createTask for an unknown vehicle returns null and raises nothing', async () => {
     assert.strictEqual(await store.createTask('missing', done(999999)), null);
     assert.strictEqual(await mileageOf(), 120000);
+  });
+});
+
+describe('correctMileage', () => {
+  const done = (mileageAtCompletion: number) =>
+    taskData({ status: 'done', completedAt: '2026-12-01', mileageAtCompletion });
+  const allow = () => {};
+
+  test('lowers the mileage, keeps the other fields and persists it', async () => {
+    const v = await store.createVehicle(vehicleData({ mileage: 120000 }));
+
+    const corrected = await store.correctMileage(v.id, 5000, allow);
+
+    assert.deepStrictEqual(corrected, { ...v, mileage: 5000 });
+    assert.deepStrictEqual(await store.getVehicle(v.id), corrected);
+  });
+
+  test('check gets the highest mileage of the done tasks of this vehicle only', async () => {
+    const v = await store.createVehicle(vehicleData({ mileage: 0 }));
+    const other = await store.createVehicle(vehicleData({ mileage: 0 }));
+    await store.createTask(v.id, done(100));
+    await store.createTask(v.id, done(300));
+    await store.createTask(v.id, done(200));
+    await store.createTask(v.id, taskData({ mileageAtCompletion: 800 }));
+    await store.createTask(v.id, taskData({ status: 'in_progress', mileageAtCompletion: 900 }));
+    await store.createTask(other.id, done(1000));
+    const seen: unknown[] = [];
+
+    await store.correctMileage(v.id, 300, (current) => seen.push(current));
+
+    assert.deepStrictEqual(seen, [{ highestDoneMileage: 300 }]);
+  });
+
+  test('check gets null when there are no done tasks', async () => {
+    const v = await store.createVehicle(vehicleData());
+    await store.createTask(v.id, taskData({ mileageAtCompletion: 800 }));
+    const seen: unknown[] = [];
+
+    await store.correctMileage(v.id, 1, (current) => seen.push(current));
+
+    assert.deepStrictEqual(seen, [{ highestDoneMileage: null }]);
+  });
+
+  test('saves nothing when check throws, and the caller gets that error', async () => {
+    const v = await store.createVehicle(vehicleData());
+    const refused = new Error('refused');
+
+    await assert.rejects(
+      store.correctMileage(v.id, 1, () => {
+        throw refused;
+      }),
+      refused,
+    );
+
+    assert.deepStrictEqual(await store.getVehicle(v.id), v);
+  });
+
+  test('returns null for an unknown id', async () => {
+    assert.strictEqual(await store.correctMileage('missing', 1, allow), null);
   });
 });
 

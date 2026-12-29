@@ -136,6 +136,9 @@ export const newTaskSchema = taskBody.extend({
   priority: taskBody.shape.priority.default('medium'),
 });
 
+// POST /vehicles/:id/mileage-correction
+export const mileageCorrectionSchema = vehicleBody.pick({ mileage: true });
+
 // PATCH bodies: only the fields that are sent are changed. null removes an optional field; required
 // fields can't be null.
 
@@ -167,5 +170,6 @@ export type ApiError = z.infer<typeof apiErrorSchema>;
 // What the client sends: z.input, because fields with a default may be left out.
 export type NewVehicle = z.input<typeof newVehicleSchema>;
 export type NewTask = z.input<typeof newTaskSchema>;
+export type MileageCorrection = z.infer<typeof mileageCorrectionSchema>;
 export type VehiclePatch = z.infer<typeof vehiclePatchSchema>;
 export type TaskPatch = z.infer<typeof taskPatchSchema>;

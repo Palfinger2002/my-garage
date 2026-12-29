@@ -174,7 +174,69 @@ describe('a request that checked old data', () => {
   });
 });
 
+// The highest mileage of the done tasks must be read after the vehicle is locked, not before.
+test('a mileage correction waits for a done task that is being saved, and sees it', async () => {
+  const { id } = await store.createVehicle(vehicleData);
+  let correction: Promise<request.Response> | undefined;
+
+  // Does by hand what createTask does, and stays open until the correction is waiting for the lock.
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Vehicle" WHERE "id" = ${id} FOR UPDATE`;
+    await tx.task.create({
+      data: { ...planned, status: 'done', mileageAtCompletion: 500, id: 'done-task', vehicleId: id },
+    });
+    await tx.vehicle.update({ where: { id }, data: { mileage: 500 } });
+
+    // supertest sends the request only when then() is called.
+    correction = request(createApp(store))
+      .post(`/vehicles/${id}/mileage-correction`)
+      .send({ mileage: 200 })
+      .then((res) => res);
+    await waitForBlockedQuery();
+  });
+
+  const res = (await correction)!;
+  assert.strictEqual(res.status, 400);
+  assert.deepStrictEqual(res.body, {
+    error: 'mileage can not be lower than 500, the highest mileage of a done task',
+  });
+  assert.strictEqual((await store.getVehicle(id))!.mileage, 500);
+});
+
+// Resolves when some query in this database waits for a lock. Fails after 3 seconds.
+async function waitForBlockedQuery() {
+  const end = Date.now() + 3000;
+  while (Date.now() < end) {
+    const [{ waiting }] = await prisma.$queryRaw<{ waiting: number }[]>`
+      SELECT count(*)::int AS waiting FROM pg_stat_activity
+      WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+    if (waiting > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error('No query is waiting for a lock');
+}
+
 describe('many requests at the same time', () => {
+  test('a mileage correction never leaves the mileage below a done task', async () => {
+    const app = createApp(store);
+    for (let round = 0; round < 5; round++) {
+      const { id } = await store.createVehicle({ ...vehicleData, mileage: 1000 });
+      const done = { ...planned, status: 'done' };
+
+      const responses = await Promise.all(
+        Array.from({ length: 10 }, (_, i) => [
+          request(app).post(`/vehicles/${id}/tasks`).send({ ...done, mileageAtCompletion: 100 + i }),
+          request(app).post(`/vehicles/${id}/mileage-correction`).send({ mileage: 100 + i }),
+        ]).flat(),
+      );
+
+      for (const res of responses) assert.ok([200, 201, 400].includes(res.status), `status ${res.status}`);
+      const highest = Math.max(...(await store.listTasks(id))!.map((t) => t.mileageAtCompletion!));
+      assert.strictEqual(highest, 109);
+      assert.ok((await store.getVehicle(id))!.mileage >= highest);
+    }
+  });
+
   test('never lower the mileage', async () => {
     const app = createApp(store);
     const { id } = await store.createVehicle(vehicleData);

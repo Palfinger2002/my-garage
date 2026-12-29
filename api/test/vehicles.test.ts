@@ -500,6 +500,74 @@ describe('PATCH /vehicles/:id', () => {
   });
 });
 
+describe('POST /vehicles/:id/mileage-correction', () => {
+  const correct = (id: string, body: object) => request(app).post(`/vehicles/${id}/mileage-correction`).send(body);
+
+  test('lowers the mileage: 200 and the whole vehicle', async () => {
+    const v = await createVehicle();
+
+    const res = await correct(v.id, { mileage: 5000, name: 'ignored', id: 'ignored' });
+
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(res.body, { ...v, mileage: 5000 });
+    assert.deepStrictEqual(await store.getVehicle(v.id), res.body);
+  });
+
+  test('a mistyped done task: refused until the task is fixed, then the mileage can be corrected', async () => {
+    const v = await createVehicle({ mileage: 120000 });
+    const task = await request(app)
+      .post(`/vehicles/${v.id}/tasks`)
+      .send({
+        title: 'Oil',
+        category: 'maintenance',
+        status: 'done',
+        completedAt: '2026-12-01',
+        mileageAtCompletion: 1200000,
+      });
+    assert.strictEqual(task.status, 201);
+
+    const refused = await correct(v.id, { mileage: 120000 });
+    assert.strictEqual(refused.status, 400);
+    assert.deepStrictEqual(refused.body, {
+      error: 'mileage can not be lower than 1200000, the highest mileage of a done task',
+    });
+    assert.strictEqual((await store.getVehicle(v.id))!.mileage, 1200000);
+
+    const fixed = await request(app)
+      .patch(`/vehicles/${v.id}/tasks/${task.body.id}`)
+      .send({ mileageAtCompletion: 120000 });
+    assert.strictEqual(fixed.status, 200);
+
+    // The normal PATCH still refuses a lower mileage.
+    assertError(await request(app).patch(`/vehicles/${v.id}`).send({ mileage: 120000 }), 400);
+
+    const res = await correct(v.id, { mileage: 120000 });
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(res.body, v);
+  });
+
+  test('400 { error } for an invalid body, and the vehicle is unchanged', async () => {
+    const v = await createVehicle();
+    const url = `/vehicles/${v.id}/mileage-correction`;
+
+    for (const body of [{}, { mileage: -1 }, { mileage: '5' }, { mileage: null }, []]) {
+      assertError(await correct(v.id, body), 400);
+    }
+    assertError(await request(app).post(url), 400);
+    assertError(await request(app).post(url).set('Content-Type', 'application/json').send('{"mileage": '), 400);
+
+    assert.deepStrictEqual(await store.getVehicle(v.id), v);
+  });
+
+  test('404 { error } for an unknown id, before the body is looked at', async () => {
+    for (const body of [{ mileage: 1 }, {}]) {
+      const res = await correct('missing', body);
+      assert.strictEqual(res.status, 404);
+      assert.deepStrictEqual(res.body, { error: 'Vehicle not found' });
+    }
+  });
+});
+
 describe('DELETE /vehicles/:id', () => {
   test('returns 204 with no body and removes the vehicle', async () => {
     const v = await createVehicle();

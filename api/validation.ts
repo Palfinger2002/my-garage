@@ -1,5 +1,11 @@
-import { newTaskSchema, newVehicleSchema, taskPatchSchema, vehiclePatchSchema } from '@my-garage/shared';
-import type { Task, TaskPatch, Vehicle, VehiclePatch } from './types.ts';
+import {
+  mileageCorrectionSchema,
+  newTaskSchema,
+  newVehicleSchema,
+  taskPatchSchema,
+  vehiclePatchSchema,
+} from '@my-garage/shared';
+import type { MileageCorrection, Task, TaskPatch, Vehicle, VehiclePatch } from './types.ts';
 
 // The field rules and their error texts are in shared/schemas.ts.
 
@@ -26,6 +32,11 @@ export function validateVehicle(
   { partial = false }: { partial?: boolean } = {},
 ): Result<Omit<Vehicle, 'id'> | VehiclePatch> {
   return partial ? toResult(vehiclePatchSchema.safeParse(body)) : toResult(newVehicleSchema.safeParse(body));
+}
+
+// The mileage is required here, unlike in a vehicle PATCH.
+export function validateMileageCorrection(body: unknown): Result<MileageCorrection> {
+  return toResult(mileageCorrectionSchema.safeParse(body));
 }
 
 // Same contract as validateVehicle. On create, status defaults to planned and priority to medium.

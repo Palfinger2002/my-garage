@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
-import { validateTask, validateVehicle } from '../validation.ts';
+import { validateMileageCorrection, validateTask, validateVehicle } from '../validation.ts';
 
 // Locks the exact error texts and the returned values. The web app shows these texts to the user, and
 // the route tests mostly check only that error is a string.
@@ -206,5 +206,28 @@ describe('completedAt can not be in the future', () => {
 
   test('an impossible future date is reported as a wrong date', () => {
     checkBoth('9999-02-30', COMPLETED_AT);
+  });
+});
+
+describe('validateMileageCorrection', () => {
+  test('returns only the mileage', () => {
+    assert.deepStrictEqual(validateMileageCorrection({ mileage: 0 }), { value: { mileage: 0 } });
+    assert.deepStrictEqual(validateMileageCorrection({ mileage: 5.5, name: 'x', id: 'y' }), { value: { mileage: 5.5 } });
+  });
+
+  test('the mileage is required', () => {
+    assert.deepStrictEqual(validateMileageCorrection({}), { error: 'mileage is required' });
+  });
+
+  test('an invalid mileage', () => {
+    for (const mileage of [-1, '100', NaN, Infinity, true, null]) {
+      assert.deepStrictEqual(validateMileageCorrection({ mileage }), { error: 'mileage must be a number >= 0' });
+    }
+  });
+
+  test('a body that is not an object', () => {
+    for (const body of [undefined, null, [], 'text', 1]) {
+      assert.deepStrictEqual(validateMileageCorrection(body), { error: NOT_AN_OBJECT });
+    }
   });
 });
