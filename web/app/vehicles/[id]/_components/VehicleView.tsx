@@ -8,6 +8,7 @@ import { deleteVehicleMessage } from '@/lib/tasks';
 import type { Summary, Task, Vehicle } from '@/lib/types';
 import AddTaskForm from '@/components/tasks/AddTaskForm/AddTaskForm';
 import ConfirmDelete from '@/components/shared/ConfirmDelete/ConfirmDelete';
+import CorrectMileageForm from '@/components/vehicle/CorrectMileageForm/CorrectMileageForm';
 import EditVehicleForm from '@/components/vehicle/EditVehicleForm/EditVehicleForm';
 import ErrorMessage from '@/components/shared/ErrorMessage/ErrorMessage';
 import SummaryCard from '@/components/vehicle/SummaryCard/SummaryCard';
@@ -21,8 +22,8 @@ interface VehicleData {
   tasks: Task[];
 }
 
-// Under the details: the Edit/Delete buttons, or the edit form, or the delete confirmation.
-type Mode = 'buttons' | 'edit' | 'delete';
+// Under the details: the buttons, or the edit form, or the mileage form, or the delete confirmation.
+type Mode = 'buttons' | 'edit' | 'correct' | 'delete';
 
 // Loads the vehicle, its summary and its tasks together in the browser.
 // An unknown id is a 404 from the API, and its "Vehicle not found" message is shown.
@@ -81,9 +82,24 @@ export default function VehicleView({ id }: { id: string }) {
               <button type="button" onClick={() => setMode('edit')}>
                 Edit vehicle
               </button>
+              <button type="button" onClick={() => setMode('correct')}>
+                Correct mileage
+              </button>
               <button type="button" onClick={() => setMode('delete')}>
                 Delete vehicle
               </button>
+            </div>
+          )}
+          {mode === 'correct' && (
+            <div className={styles.confirm}>
+              <CorrectMileageForm
+                vehicle={data.vehicle}
+                onCancel={() => setMode('buttons')}
+                onSaved={() => {
+                  setMode('buttons');
+                  handleChanged();
+                }}
+              />
             </div>
           )}
           {mode === 'delete' && (

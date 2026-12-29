@@ -1,4 +1,4 @@
-/* Compact form inside a task card: the done and edit task forms. */
+/* Compact form: the done and edit task forms inside a task card, and the correct mileage form. */
 .form {
   display: grid;
   gap: 0.5rem;

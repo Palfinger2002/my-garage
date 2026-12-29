@@ -1,4 +1,13 @@
-import type { NewTask, NewVehicle, Summary, Task, TaskPatch, Vehicle, VehiclePatch } from './types.ts';
+import type {
+  MileageCorrection,
+  NewTask,
+  NewVehicle,
+  Summary,
+  Task,
+  TaskPatch,
+  Vehicle,
+  VehiclePatch,
+} from './types.ts';
 
 // Every call goes to /api/..., which next.config.ts forwards to the API on port 3000.
 // Only call these from the browser (client components): a relative URL needs a browser.
@@ -56,6 +65,14 @@ export function getVehicle(id: string): Promise<Vehicle> {
 
 export function updateVehicle(id: string, patch: VehiclePatch): Promise<Vehicle> {
   return request<Vehicle>(vehiclePath(id), { method: 'PATCH', body: JSON.stringify(patch) });
+}
+
+// Unlike updateVehicle, this can lower the mileage, but not below the vehicle's done tasks.
+export function correctMileage(id: string, correction: MileageCorrection): Promise<Vehicle> {
+  return request<Vehicle>(`${vehiclePath(id)}/mileage-correction`, {
+    method: 'POST',
+    body: JSON.stringify(correction),
+  });
 }
 
 // Deletes the vehicle and all its tasks (the API does that). Resolves with nothing (204).
