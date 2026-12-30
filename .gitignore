@@ -7,3 +7,4 @@ api/generated/
 .env.local
 .DS_Store
 web/AGENTS.md
+.playwright-mcp/
