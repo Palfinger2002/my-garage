@@ -22,6 +22,34 @@
   font-size: var(--text-s);
 }
 
+.facts {
+  display: grid;
+  gap: 0.1rem;
+  margin: 0;
+}
+
+/* A task with no costs and no completion has no rows. */
+.facts:empty {
+  display: none;
+}
+
+/* If a long value doesn't fit next to its label, it moves to the next line, still on the right. */
+.facts div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--space-2);
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
 .card .notes {
   margin-top: var(--space-1);
   white-space: pre-wrap;
