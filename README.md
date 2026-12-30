@@ -94,7 +94,15 @@ The browser only calls the web app. Pages are loaded on the Next.js server, whic
 - **Garage** (`/`): lists your vehicles and adds new ones.
 - **Vehicle** (`/vehicles/:id`): vehicle details, money spent and planned, and tasks in three columns (Planned, In progress, Done). You can edit or delete the vehicle (deleting it also deletes its tasks), correct a mistyped mileage, and add, edit or delete a task or move it to another status. Moving it to Done asks for the date, the mileage and, optionally, the actual cost.
 
-Money is shown in hryvnias and distances in kilometres.
+Money is shown in hryvnias and distances in kilometres, for example "1 650,50 UAH" and "120 000 km".
+
+The garage page:
+
+![The garage page: three vehicle cards and the form to add a vehicle](docs/screenshots/garage.png)
+
+The vehicle page:
+
+![The vehicle page: vehicle details, spent and planned totals, tasks in the Planned, In progress and Done columns, and the form to add a task](docs/screenshots/vehicle.png)
 
 ## Endpoints
 
