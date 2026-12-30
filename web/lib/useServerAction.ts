@@ -27,5 +27,5 @@ export function useServerAction() {
     });
   }
 
-  return { error, pending, run };
+  return { error, pending, run, clearError: () => setError(null) };
 }

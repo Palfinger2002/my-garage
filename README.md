@@ -89,7 +89,7 @@ npm run typecheck  # generate Next.js route types, then tsc --noEmit
 
 ## Web app
 
-The browser only calls the web app. Pages are loaded on the Next.js server, which calls the API at `API_URL`. Vehicles are changed with Server Actions, which also run on the Next.js server. Changes to tasks still go to `/api/...` and are forwarded to the API on port 3000.
+The browser only calls the web app. Pages are loaded on the Next.js server, which calls the API at `API_URL`. Changes go through Server Actions, which also run on the Next.js server.
 
 - **Garage** (`/`): lists your vehicles and adds new ones.
 - **Vehicle** (`/vehicles/:id`): vehicle details, money spent and planned, and tasks in three columns (Planned, In progress, Done). You can edit or delete the vehicle (deleting it also deletes its tasks), correct a mistyped mileage, and add, edit or delete a task or move it to another status. Moving it to Done asks for the date, the mileage and, optionally, the actual cost.

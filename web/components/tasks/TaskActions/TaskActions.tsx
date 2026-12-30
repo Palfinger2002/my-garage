@@ -1,10 +1,10 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { startTransition, useState } from 'react';
-import { deleteTask, updateTask } from '@/lib/api';
+import { useState } from 'react';
+import { moveTask, removeTask } from '@/actions/tasks';
 import { nextStatuses, STATUS_LABELS } from '@/lib/tasks';
 import type { Task, TaskStatus } from '@/lib/types';
+import { useServerAction } from '@/lib/useServerAction';
 import ConfirmDelete from '@/components/shared/ConfirmDelete/ConfirmDelete';
 import DoneForm from '@/components/tasks/DoneForm/DoneForm';
 import EditTaskForm from '@/components/tasks/EditTaskForm/EditTaskForm';
@@ -22,33 +22,21 @@ type Mode = 'buttons' | 'done' | 'edit' | 'delete';
 // "Done" needs a date and a mileage, so it opens a form; the other moves are saved at once.
 // Edit opens a prefilled form; Delete asks on the card first.
 export default function TaskActions({ task, vehicleMileage }: Props) {
-  const router = useRouter();
   const [mode, setMode] = useState<Mode>('buttons');
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const { error, pending, run, clearError } = useServerAction();
 
   function open(next: Mode) {
-    setError(null);
+    clearError();
     setMode(next);
   }
 
-  // After a save the page's data is loaded again and the card shows its buttons.
-  function handleDone() {
+  // The Server Action has already updated the page's data; the card shows its buttons again.
+  function handleSaved() {
     setMode('buttons');
-    router.refresh();
   }
 
-  async function move(status: TaskStatus) {
-    setSaving(true);
-    setError(null);
-    try {
-      await updateTask(task.vehicleId, task.id, { status });
-      router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong');
-    } finally {
-      setSaving(false);
-    }
+  function move(status: TaskStatus) {
+    run(() => moveTask(task.vehicleId, task.id, status));
   }
 
   return (
@@ -56,23 +44,15 @@ export default function TaskActions({ task, vehicleMileage }: Props) {
       <ErrorMessage message={error} />
 
       {mode === 'done' && (
-        <DoneForm task={task} vehicleMileage={vehicleMileage} onCancel={() => setMode('buttons')} onSaved={handleDone} />
+        <DoneForm task={task} vehicleMileage={vehicleMileage} onCancel={() => setMode('buttons')} onSaved={handleSaved} />
       )}
-      {mode === 'edit' && <EditTaskForm task={task} onCancel={() => setMode('buttons')} onSaved={handleDone} />}
+      {mode === 'edit' && <EditTaskForm task={task} onCancel={() => setMode('buttons')} onSaved={handleSaved} />}
       {mode === 'delete' && (
         <ConfirmDelete
           message={`Delete "${task.title}"?`}
           onCancel={() => setMode('buttons')}
-          onConfirm={async () => {
-            try {
-              await deleteTask(task.vehicleId, task.id);
-            } catch (err) {
-              return { error: err instanceof Error ? err.message : 'Something went wrong' };
-            }
-            // No setMode: the card keeps "Deleting…" until the refresh removes it.
-            startTransition(() => router.refresh());
-            return { error: null };
-          }}
+          // No setMode: the card keeps "Deleting…" until the updated page removes it.
+          onConfirm={() => removeTask(task.vehicleId, task.id)}
         />
       )}
       {mode === 'buttons' && (
@@ -81,16 +61,16 @@ export default function TaskActions({ task, vehicleMileage }: Props) {
             <button
               key={status}
               type="button"
-              disabled={saving}
+              disabled={pending}
               onClick={() => (status === 'done' ? open('done') : move(status))}
             >
               → {STATUS_LABELS[status]}
             </button>
           ))}
-          <button type="button" disabled={saving} onClick={() => open('edit')}>
+          <button type="button" disabled={pending} onClick={() => open('edit')}>
             Edit
           </button>
-          <button type="button" disabled={saving} onClick={() => open('delete')}>
+          <button type="button" disabled={pending} onClick={() => open('delete')}>
             Delete
           </button>
         </div>

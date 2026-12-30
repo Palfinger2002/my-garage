@@ -1,6 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mileageCorrectionFrom, newVehicleFrom, vehiclePatchFrom } from './requests.ts';
+import {
+  donePatchFrom,
+  mileageCorrectionFrom,
+  newTaskFrom,
+  newVehicleFrom,
+  taskPatchFrom,
+  vehiclePatchFrom,
+} from './requests.ts';
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
@@ -56,5 +63,81 @@ describe('mileageCorrectionFrom', () => {
   it('throws when it is empty or not a number', () => {
     assert.throws(() => mileageCorrectionFrom(form({ mileage: ' ' })), { message: 'Mileage is required' });
     assert.throws(() => mileageCorrectionFrom(form({ mileage: 'abc' })), { message: 'Mileage must be a number' });
+  });
+});
+
+describe('newTaskFrom', () => {
+  const task = { title: 'Change oil', category: 'maintenance', priority: 'high', estimatedCost: '12,5', notes: ' 5W-30 ' };
+
+  it('builds the body from the form', () => {
+    assert.deepEqual(newTaskFrom(form(task)), { ...task, estimatedCost: 12.5, notes: '5W-30' });
+  });
+
+  it('leaves out an empty estimated cost and notes', () => {
+    const body = newTaskFrom(form({ ...task, estimatedCost: '', notes: ' ' }));
+    assert.equal(body.estimatedCost, undefined);
+    assert.equal(body.notes, undefined);
+  });
+});
+
+describe('taskPatchFrom', () => {
+  const task = {
+    title: 'Change oil',
+    category: 'maintenance',
+    priority: 'high',
+    estimatedCost: '80',
+    actualCost: '75',
+    completedAt: '2026-12-01',
+    mileageAtCompletion: '1500',
+    notes: 'note',
+  };
+
+  it('builds the body from the form', () => {
+    assert.deepEqual(taskPatchFrom(form(task), '2026-11-30'), {
+      ...task,
+      estimatedCost: 80,
+      actualCost: 75,
+      mileageAtCompletion: 1500,
+    });
+  });
+
+  it('sends empty optional fields as null, which removes them', () => {
+    const empty = { estimatedCost: '', actualCost: '', completedAt: '', mileageAtCompletion: '', notes: '' };
+    const body = taskPatchFrom(form({ ...task, ...empty }), '2026-12-01');
+    assert.equal(body.estimatedCost, null);
+    assert.equal(body.actualCost, null);
+    assert.equal(body.completedAt, null);
+    assert.equal(body.mileageAtCompletion, null);
+    assert.equal(body.notes, null);
+  });
+
+  it('leaves out an unchanged date, so the time of a full timestamp is not lost', () => {
+    assert.equal(taskPatchFrom(form(task), '2026-12-01').completedAt, undefined);
+  });
+
+  it('throws for a cost that is not a number, instead of removing it', () => {
+    assert.throws(() => taskPatchFrom(form({ ...task, estimatedCost: 'abc' }), ''), {
+      message: 'Estimated cost must be a number',
+    });
+  });
+});
+
+describe('donePatchFrom', () => {
+  it('builds the body from the form', () => {
+    assert.deepEqual(donePatchFrom(form({ completedAt: '2026-12-01', mileageAtCompletion: '1500', actualCost: '75' })), {
+      status: 'done',
+      completedAt: '2026-12-01',
+      mileageAtCompletion: 1500,
+      actualCost: 75,
+    });
+  });
+
+  it('sends empty fields as null: old values must not be reused', () => {
+    assert.deepEqual(donePatchFrom(form({ completedAt: '', mileageAtCompletion: '', actualCost: '' })), {
+      status: 'done',
+      completedAt: null,
+      mileageAtCompletion: null,
+      actualCost: null,
+    });
   });
 });

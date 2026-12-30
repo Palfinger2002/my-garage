@@ -1,11 +1,10 @@
 'use client';
 
-import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { updateTask } from '@/lib/api';
+import { completeTask } from '@/actions/tasks';
 import { toIsoDate } from '@/lib/format';
-import { clearableText, parseClearableNumber } from '@/lib/forms';
 import type { Task } from '@/lib/types';
+import { useServerAction } from '@/lib/useServerAction';
 import ErrorMessage from '@/components/shared/ErrorMessage/ErrorMessage';
 import styles from '@/components/shared/forms/cardForm.module.css';
 
@@ -17,32 +16,13 @@ interface Props {
 }
 
 export default function DoneForm({ task, vehicleMileage, onSaved, onCancel }: Props) {
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const { error, pending, run } = useServerAction();
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  // onSubmit, not <form action>: React would clear the form even when the API says no.
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const text = (name: string) => String(data.get(name) ?? '');
-
-    setSaving(true);
-    setError(null);
-    try {
-      await updateTask(task.vehicleId, task.id, {
-        status: 'done',
-        // Every field is sent. An empty one is sent as null, which removes it: for the date and the
-        // mileage the API then says they are required (leaving them out would silently reuse old
-        // values of a task that was done before), and an emptied actual cost is removed.
-        // Text that is not a number throws here, so it can't turn into null and remove the field.
-        completedAt: clearableText(text('completedAt')),
-        mileageAtCompletion: parseClearableNumber(text('mileageAtCompletion'), 'Mileage'),
-        actualCost: parseClearableNumber(text('actualCost'), 'Actual cost'),
-      });
-      onSaved();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong');
-      setSaving(false);
-    }
+    run(() => completeTask(task.vehicleId, task.id, data), onSaved);
   }
 
   return (
@@ -64,10 +44,10 @@ export default function DoneForm({ task, vehicleMileage, onSaved, onCancel }: Pr
       <ErrorMessage message={error} />
 
       <div className={styles.buttons}>
-        <button type="submit" disabled={saving}>
-          {saving ? 'Saving…' : 'Save as done'}
+        <button type="submit" disabled={pending}>
+          {pending ? 'Saving…' : 'Save as done'}
         </button>
-        <button type="button" onClick={onCancel} disabled={saving}>
+        <button type="button" onClick={onCancel} disabled={pending}>
           Cancel
         </button>
       </div>
