@@ -78,7 +78,7 @@ export default function TaskActions({ task, vehicleMileage }: Props) {
           <button type="button" disabled={pending} onClick={() => open('edit')}>
             Edit
           </button>
-          <button type="button" disabled={pending} onClick={() => open('delete')}>
+          <button type="button" className={styles.delete} disabled={pending} onClick={() => open('delete')}>
             Delete
           </button>
         </div>

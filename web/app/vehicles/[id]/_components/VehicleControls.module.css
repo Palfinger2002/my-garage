@@ -10,6 +10,18 @@
   font-size: var(--text-m);
 }
 
+/* Red text: it leads to deleting. The button that really deletes is filled red (ConfirmDelete). */
+.actions .delete {
+  color: var(--error);
+}
+
+@media (hover: hover) {
+  .actions .delete:hover:enabled {
+    border-color: var(--error);
+    background: var(--error-bg);
+  }
+}
+
 /* The confirm box and the mileage form are made for a task card; on the page they should not stretch across. */
 .confirm {
   max-width: 28rem;

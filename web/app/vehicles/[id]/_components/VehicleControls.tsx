@@ -43,7 +43,7 @@ export default function VehicleControls({ vehicle, taskCount, children }: Props)
           <button type="button" onClick={() => setMode('correct')}>
             Correct mileage
           </button>
-          <button type="button" onClick={() => setMode('delete')}>
+          <button type="button" className={styles.delete} onClick={() => setMode('delete')}>
             Delete vehicle
           </button>
         </div>

@@ -5,7 +5,8 @@
   align-items: start;
 }
 
-@media (max-width: 48rem) {
+/* Below this width three columns are too narrow for two buttons side by side. */
+@media (max-width: 60rem) {
   .board {
     grid-template-columns: 1fr;
   }
