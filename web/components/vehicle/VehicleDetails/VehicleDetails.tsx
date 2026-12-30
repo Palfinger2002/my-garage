@@ -1,4 +1,5 @@
 import { formatMileage } from '@/lib/format';
+import { VEHICLE_TYPE_LABELS } from '@/lib/labels';
 import type { Vehicle } from '@/lib/types';
 import styles from './VehicleDetails.module.css';
 
@@ -9,7 +10,7 @@ export default function VehicleDetails({ vehicle }: { vehicle: Vehicle }) {
       <dl className={styles.facts}>
         <div>
           <dt>Type</dt>
-          <dd>{vehicle.type}</dd>
+          <dd>{VEHICLE_TYPE_LABELS[vehicle.type]}</dd>
         </div>
         <div>
           <dt>Make</dt>

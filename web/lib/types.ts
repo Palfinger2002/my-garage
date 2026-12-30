@@ -12,5 +12,6 @@ export type {
   TaskStatus,
   Vehicle,
   VehiclePatch,
+  VehicleType,
 } from '@my-garage/shared';
 export { TASK_CATEGORIES, TASK_PRIORITIES, TASK_STATUSES, VEHICLE_TYPES } from '@my-garage/shared/options';

@@ -70,7 +70,8 @@ In scope:
 - Numbers keep the uk-UA format, with English units: money as "1 650,50 UAH", distance as "120 000 km".
   The same everywhere: cards, summary, form labels (no more "грн", "₴" or "км").
 - Readable labels for the API values: categories (Repair, Replace, Upgrade, Maintenance),
-  statuses (Planned, In progress, Done) and priorities (Low, Medium, High), in cards, columns and selects.
+  statuses (Planned, In progress, Done), priorities (Low, Medium, High) and vehicle types (Car, Scooter,
+  Motorcycle), in cards, columns, vehicle details and selects.
   The values sent to the API don't change.
 - A site icon (no more 404 for the favicon).
 - README: screenshots of the garage page and the vehicle page, taken with the Playwright MCP.
