@@ -1,4 +1,5 @@
-import { groupTasksByStatus, STATUS_LABELS } from '@/lib/tasks';
+import { STATUS_LABELS } from '@/lib/labels';
+import { groupTasksByStatus } from '@/lib/tasks';
 import { TASK_STATUSES } from '@/lib/types';
 import type { Task } from '@/lib/types';
 import TaskCard from '@/components/tasks/TaskCard/TaskCard';

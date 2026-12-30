@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { moveTask, removeTask } from '@/actions/tasks';
-import { nextStatuses, STATUS_LABELS } from '@/lib/tasks';
+import { STATUS_LABELS } from '@/lib/labels';
+import { nextStatuses } from '@/lib/tasks';
 import type { Task, TaskStatus } from '@/lib/types';
 import { useServerAction } from '@/lib/useServerAction';
 import ConfirmDelete from '@/components/shared/ConfirmDelete/ConfirmDelete';
@@ -24,6 +25,8 @@ type Mode = 'buttons' | 'done' | 'edit' | 'delete';
 export default function TaskActions({ task, vehicleMileage }: Props) {
   const [mode, setMode] = useState<Mode>('buttons');
   const { error, pending, run, clearError } = useServerAction();
+  // The status of the last move. Its button says "Saving…" while the move is pending.
+  const [movingTo, setMovingTo] = useState<TaskStatus | null>(null);
 
   function open(next: Mode) {
     clearError();
@@ -36,6 +39,7 @@ export default function TaskActions({ task, vehicleMileage }: Props) {
   }
 
   function move(status: TaskStatus) {
+    setMovingTo(status);
     run(() => moveTask(task.vehicleId, task.id, status));
   }
 
@@ -57,20 +61,24 @@ export default function TaskActions({ task, vehicleMileage }: Props) {
       )}
       {mode === 'buttons' && (
         <div className={styles.actions}>
-          {nextStatuses(task.status).map((status) => (
-            <button
-              key={status}
-              type="button"
-              disabled={pending}
-              onClick={() => (status === 'done' ? open('done') : move(status))}
-            >
-              → {STATUS_LABELS[status]}
-            </button>
-          ))}
+          {nextStatuses(task.status).map((status) => {
+            const saving = pending && movingTo === status;
+            return (
+              <button
+                key={status}
+                type="button"
+                disabled={pending}
+                aria-busy={saving}
+                onClick={() => (status === 'done' ? open('done') : move(status))}
+              >
+                {saving ? 'Saving…' : `→ ${STATUS_LABELS[status]}`}
+              </button>
+            );
+          })}
           <button type="button" disabled={pending} onClick={() => open('edit')}>
             Edit
           </button>
-          <button type="button" disabled={pending} onClick={() => open('delete')}>
+          <button type="button" className={styles.delete} disabled={pending} onClick={() => open('delete')}>
             Delete
           </button>
         </div>

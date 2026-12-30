@@ -1,25 +1,26 @@
 .board {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
+  gap: var(--space-4);
   align-items: start;
 }
 
-@media (max-width: 48rem) {
+/* Below this width three columns are too narrow for two buttons side by side. */
+@media (max-width: 60rem) {
   .board {
     grid-template-columns: 1fr;
   }
 }
 
 .column {
-  padding: 0.75rem;
+  padding: var(--space-3);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
 }
 
 .heading {
-  margin: 0 0 0.75rem;
-  font-size: 1rem;
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-l);
 }
 
 .count {
@@ -30,12 +31,12 @@
 .empty {
   margin: 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--text-m);
 }
 
 .list {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;

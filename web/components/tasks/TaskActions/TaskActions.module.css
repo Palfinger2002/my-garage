@@ -1,26 +1,25 @@
+/* Two equal columns, the same on every card: the two moves, then Edit and Delete. */
 .actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.4rem;
-  margin-top: 0.5rem;
+  margin-top: var(--space-2);
 }
 
 .actions button {
-  padding: 0.2rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.8rem;
-  cursor: pointer;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-s);
+  white-space: nowrap;
 }
 
-.actions button:hover:enabled {
-  border-color: var(--accent);
+/* Red text: it leads to deleting. The button that really deletes is filled red (ConfirmDelete). */
+.actions .delete {
+  color: var(--error);
 }
 
-.actions button:disabled {
-  opacity: 0.6;
-  cursor: default;
+@media (hover: hover) {
+  .actions .delete:hover:enabled {
+    border-color: var(--error);
+    background: var(--error-bg);
+  }
 }

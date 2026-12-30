@@ -1,3 +1,4 @@
+import { VEHICLE_TYPE_LABELS } from '@/lib/labels';
 import { VEHICLE_TYPES } from '@/lib/types';
 import type { Vehicle } from '@/lib/types';
 
@@ -25,7 +26,7 @@ export default function VehicleFields({ vehicle, fieldClassName }: Props) {
         <select name="type" defaultValue={vehicle?.type ?? VEHICLE_TYPES[0]}>
           {VEHICLE_TYPES.map((type) => (
             <option key={type} value={type}>
-              {type}
+              {VEHICLE_TYPE_LABELS[type]}
             </option>
           ))}
         </select>

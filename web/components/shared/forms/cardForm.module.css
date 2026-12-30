@@ -1,26 +1,16 @@
 /* Compact form: the done and edit task forms inside a task card, and the correct mileage form. */
 .form {
   display: grid;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-  padding-top: 0.5rem;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
   border-top: 1px solid var(--border);
 }
 
 .field {
   display: grid;
   gap: 0.15rem;
-  font-size: 0.8rem;
-}
-
-.field input,
-.field select,
-.field textarea {
-  min-width: 0;
-  padding: 0.3rem 0.4rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font: inherit;
+  font-size: var(--text-s);
 }
 
 .buttons {
@@ -30,22 +20,11 @@
 }
 
 .buttons button {
-  padding: 0.3rem 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
+  padding: var(--space-1) var(--space-3);
 }
 
-.buttons button[type='submit'] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
-}
-
-.buttons button:disabled {
-  opacity: 0.6;
-  cursor: default;
+@media (max-width: 48rem) {
+  .buttons button {
+    flex: 1;
+  }
 }
