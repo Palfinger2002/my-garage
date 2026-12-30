@@ -76,11 +76,13 @@ In scope:
 - A site icon (no more 404 for the favicon).
 - README: screenshots of the garage page and the vehicle page, taken with the Playwright MCP.
 - Tests first. The format tests change for the new units: the plan lists them and explains why.
+- UI comfort: clear hover, focus and active states; vehicle cards look clickable; buttons don't wrap awkwardly;
+  the layout works on a phone, a tablet and a desktop. CSS Modules and globals.css only.
 
 Out of scope:
 
 - Any change in api/ or shared/.
-- New features or a new design.
+- New features. Changes in behaviour or in what is sent to the API.
 - Automated e2e tests, deploy.
 - New packages.
 
