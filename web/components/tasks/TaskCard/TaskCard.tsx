@@ -1,4 +1,5 @@
 import { formatMileage, formatMoney } from '@/lib/format';
+import { CATEGORY_LABELS, PRIORITY_LABELS } from '@/lib/labels';
 import type { Task } from '@/lib/types';
 import TaskActions from '@/components/tasks/TaskActions/TaskActions';
 import styles from './TaskCard.module.css';
@@ -15,7 +16,7 @@ export default function TaskCard({ task, vehicleMileage }: Props) {
     <article className={styles.card}>
       <h3 className={styles.title}>{task.title}</h3>
       <p className={styles.meta}>
-        {task.category} · {task.priority} priority
+        {CATEGORY_LABELS[task.category]} · {PRIORITY_LABELS[task.priority]} priority
       </p>
       {task.estimatedCost !== undefined && <p>Estimated: {formatMoney(task.estimatedCost)}</p>}
       {task.actualCost !== undefined && <p>Actual: {formatMoney(task.actualCost)}</p>}

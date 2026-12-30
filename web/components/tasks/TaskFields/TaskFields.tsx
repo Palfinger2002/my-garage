@@ -1,4 +1,5 @@
 import { dateInputValue } from '@/lib/forms';
+import { CATEGORY_LABELS, PRIORITY_LABELS } from '@/lib/labels';
 import { TASK_CATEGORIES, TASK_PRIORITIES } from '@/lib/types';
 import type { Task } from '@/lib/types';
 
@@ -24,7 +25,7 @@ export default function TaskFields({ task, fieldClassName }: Props) {
         <select name="category" defaultValue={task?.category ?? TASK_CATEGORIES[0]}>
           {TASK_CATEGORIES.map((category) => (
             <option key={category} value={category}>
-              {category}
+              {CATEGORY_LABELS[category]}
             </option>
           ))}
         </select>
@@ -34,7 +35,7 @@ export default function TaskFields({ task, fieldClassName }: Props) {
         <select name="priority" defaultValue={task?.priority ?? 'medium'}>
           {TASK_PRIORITIES.map((priority) => (
             <option key={priority} value={priority}>
-              {priority}
+              {PRIORITY_LABELS[priority]}
             </option>
           ))}
         </select>

@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { moveTask, removeTask } from '@/actions/tasks';
-import { nextStatuses, STATUS_LABELS } from '@/lib/tasks';
+import { STATUS_LABELS } from '@/lib/labels';
+import { nextStatuses } from '@/lib/tasks';
 import type { Task, TaskStatus } from '@/lib/types';
 import { useServerAction } from '@/lib/useServerAction';
 import ConfirmDelete from '@/components/shared/ConfirmDelete/ConfirmDelete';
