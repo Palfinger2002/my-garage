@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- A garage with a roller door. Blue is the app's accent colour (globals.css). -->
+  <rect width="32" height="32" rx="6" fill="#1f6feb"/>
+  <path d="M4 14 16 5l12 9v13H4z" fill="#fff"/>
+  <path d="M8 16h16v11H8z" fill="#1c2430"/>
+  <path d="M8 19h16M8 22.5h16" stroke="#fff" stroke-width="1.5"/>
+</svg>
