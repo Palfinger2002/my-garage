@@ -63,6 +63,26 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Tests: pure helpers with node:test (formatting, grouping tasks, turning form data into API bodies in lib/requests.ts).
   The UI is checked with the Playwright MCP and by hand.
 
+## Current version: polish
+
+In scope:
+
+- Numbers keep the uk-UA format, with English units: money as "1 650,50 UAH", distance as "120 000 km".
+  The same everywhere: cards, summary, form labels (no more "грн", "₴" or "км").
+- Readable labels for the API values: categories (Repair, Replace, Upgrade, Maintenance),
+  statuses (Planned, In progress, Done) and priorities (Low, Medium, High), in cards, columns and selects.
+  The values sent to the API don't change.
+- A site icon (no more 404 for the favicon).
+- README: screenshots of the garage page and the vehicle page, taken with the Playwright MCP.
+- Tests first. The format tests change for the new units: the plan lists them and explains why.
+
+Out of scope:
+
+- Any change in api/ or shared/.
+- New features or a new design.
+- Automated e2e tests, deploy.
+- New packages.
+
 ## Rules
 
 - All data access goes through api/db/store.ts
