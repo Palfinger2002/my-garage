@@ -34,6 +34,10 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - GET /vehicles/:id/summary returns { spent, planned }: spent is the sum of actualCost
   of done tasks, planned is the sum of estimatedCost of tasks that are not done.
   Missing costs count as 0.
+- completedAt can't be later than tomorrow (server time, UTC): 400 "completedAt can not be in the future".
+  One day of slack covers every time zone.
+- POST /vehicles/:id/mileage-correction can lower a vehicle's mileage, but not below the highest
+  mileageAtCompletion among its done tasks (400). The normal PATCH still can't lower it.
 
 ## Web app
 
@@ -42,7 +46,7 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Import only types from `@my-garage/shared` in web/ (a normal import sends Zod to the browser). The lists for
   selects come from `@my-garage/shared/options`.
 - Pages and their data loading live next to the route: `app/<route>/_components/`
-  (e.g. app/vehicles/[id]/\_components/VehicleView.tsx).
+  (e.g. `app/vehicles/[id]/_components/VehicleView.tsx`).
 - Reusable components live in web/components, grouped by feature: garage/, vehicle/, tasks/, shared/.
   A feature folder may import from components/shared/, but not from another feature.
 - Form fields shared by the add and edit forms live in one component (e.g. tasks/TaskFields).
@@ -51,35 +55,12 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - The web app calls the API only through a Next.js rewrite: `/api/*` -> `http://localhost:3000/*`.
 - Garage page (/): list of vehicles and a form to add one.
 - Vehicle page (/vehicles/[id]): vehicle details, spent/planned summary, and tasks
-  in three columns: Planned, In progress, Done. A form to add a task, and buttons
-  to move a task to another status.
+  in three columns: Planned, In progress, Done. Forms to add, edit and delete tasks,
+  buttons to move a task to another status, editing and deleting the vehicle,
+  and a form to correct the mileage.
 - API errors ({ error }) are shown to the user.
 - Tests: pure helpers (grouping tasks by status, formatting money) with node:test.
   The UI is checked by hand.
-
-## Current version: knowm limitations
-
-In scope:
-
-- Future dates: completedAt later than tomorrow (server time, UTC) returns 400, on POST and PATCH
-  when completedAt is sent. Error text: "completedAt can not be in the future".
-- Mileage correction: a separate, explicit action that can lower a vehicle's mileage. The plan proposes how.
-- It can't go below the highest mileageAtCompletion among the vehicle's done tasks;
-  then it returns 400, and the error text names that value.
-- The normal PATCH doesn't change: it still can't lower the mileage.
-- The correction is checked under the same vehicle lock as the other rules.
-- Web: a "Correct mileage" button with a small form on the vehicle page; API errors are shown as elsewhere.
-- README: remove the two fixed limitations from "Known limitations"; the third one stays.
-- Tests first. Existing tests don't change, except those that expected a future date to be accepted.
-  The plan lists them and explains why each one changes.
-
-Out of scope:
-
-- The third limitation (a done task dated today with a mileage below the vehicle's)
-- Database schema changes and migrations: the highest mileage among tasks comes from a query.
-- Other changes in `web/`.
-- New packages.
-- Deploy.
 
 ## Rules
 
