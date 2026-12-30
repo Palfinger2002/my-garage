@@ -51,6 +51,18 @@ a {
   color: var(--accent);
 }
 
+/* :where() keeps these as weak as the rule above, so the vehicle cards keep their own colour. */
+@media (hover: hover) {
+  a:where(:hover) {
+    color: var(--accent-hover);
+    text-decoration-thickness: 2px;
+  }
+}
+
+a:where(:active) {
+  background: var(--active);
+}
+
 .site-header {
   padding: var(--space-3) var(--space-5);
   background: var(--card);
@@ -61,6 +73,17 @@ a {
 .site-header a {
   color: var(--text);
   text-decoration: none;
+}
+
+@media (hover: hover) {
+  .site-header a:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+}
+
+.site-header a:active {
+  color: var(--accent-hover);
 }
 
 .site-main {
