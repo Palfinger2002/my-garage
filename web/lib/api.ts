@@ -9,8 +9,8 @@ import type {
   VehiclePatch,
 } from './types.ts';
 
-// Every call goes to /api/..., which next.config.ts forwards to the API on port 3000.
-// Only call these from the browser (client components): a relative URL needs a browser.
+// On the server, calls go straight to the API at API_URL. In the browser they still go to /api/...,
+// which next.config.ts forwards to the API; that ends when every form uses a Server Action.
 
 export const CANT_REACH_API = "Can't reach the API. Is it running on port 3000?";
 
@@ -18,13 +18,23 @@ function hasErrorMessage(body: unknown): body is { error: string } {
   return typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string';
 }
 
+// Read on every call, not on import: "next build" works without API_URL.
+function baseUrl(): string {
+  if (typeof window !== 'undefined') return '/api';
+  const url = process.env.API_URL;
+  if (!url) throw new Error('API_URL is not set. Copy web/.env.example to web/.env');
+  return url;
+}
+
 // Sends JSON and returns the parsed JSON. On an error status it throws an Error whose message is
 // the API's { error } text, so components can show err.message as it is.
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const url = `${baseUrl()}${path}`;
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(url, {
       ...init,
+      cache: 'no-store', // always fresh data
       headers: { 'Content-Type': 'application/json', ...init.headers },
     });
   } catch {

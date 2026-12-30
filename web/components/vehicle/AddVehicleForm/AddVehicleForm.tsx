@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import { createVehicle } from '@/lib/api';
 import { parseOptionalNumber } from '@/lib/forms';
 import { VEHICLE_TYPES } from '@/lib/types';
@@ -11,7 +12,8 @@ import styles from '@/components/shared/forms/pageForm.module.css';
 
 // The inputs are not marked "required" on purpose: the API validates, and its message is shown.
 // The inputs are uncontrolled, so the form keeps what was typed when the API says no.
-export default function AddVehicleForm({ onCreated }: { onCreated: () => void }) {
+export default function AddVehicleForm() {
+  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -33,7 +35,8 @@ export default function AddVehicleForm({ onCreated }: { onCreated: () => void })
         mileage: parseOptionalNumber(text('mileage')),
       });
       form.reset();
-      onCreated();
+      // Loads the page's data on the server again.
+      router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
