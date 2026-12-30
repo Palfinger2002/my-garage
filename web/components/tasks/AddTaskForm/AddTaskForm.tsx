@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import { createTask } from '@/lib/api';
 import { parseOptionalNumber } from '@/lib/forms';
 import { TASK_CATEGORIES, TASK_PRIORITIES } from '@/lib/types';
@@ -12,7 +13,8 @@ import styles from '@/components/shared/forms/pageForm.module.css';
 
 // There is no status or actual cost here: a new task is always planned (the API's default), and
 // the actual cost is entered when the task is moved to Done.
-export default function AddTaskForm({ vehicleId, onCreated }: { vehicleId: string; onCreated: () => void }) {
+export default function AddTaskForm({ vehicleId }: { vehicleId: string }) {
+  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -33,7 +35,8 @@ export default function AddTaskForm({ vehicleId, onCreated }: { vehicleId: strin
         notes: text('notes').trim() || undefined,
       });
       form.reset();
-      onCreated();
+      // Loads the page's data on the server again.
+      router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally {

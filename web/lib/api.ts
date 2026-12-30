@@ -14,6 +14,16 @@ import type {
 
 export const CANT_REACH_API = "Can't reach the API. Is it running on port 3000?";
 
+// The API answered with an error status. The message is its { error } text.
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 function hasErrorMessage(body: unknown): body is { error: string } {
   return typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string';
 }
@@ -26,8 +36,8 @@ function baseUrl(): string {
   return url;
 }
 
-// Sends JSON and returns the parsed JSON. On an error status it throws an Error whose message is
-// the API's { error } text, so components can show err.message as it is.
+// Sends JSON and returns the parsed JSON. On an error status it throws an ApiError whose message
+// is the API's { error } text, so components can show err.message as it is.
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const url = `${baseUrl()}${path}`;
   let res: Response;
@@ -51,9 +61,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   if (!res.ok) {
-    if (hasErrorMessage(body)) throw new Error(body.error);
+    if (hasErrorMessage(body)) throw new ApiError(body.error, res.status);
     // Not JSON: when the API is down, the Next.js rewrite answers with a plain 500.
-    throw new Error(res.status >= 500 ? CANT_REACH_API : `Request failed (${res.status})`);
+    throw new ApiError(res.status >= 500 ? CANT_REACH_API : `Request failed (${res.status})`, res.status);
   }
   return body as T;
 }
