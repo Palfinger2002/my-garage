@@ -7,10 +7,9 @@ import styles from './TaskBoard.module.css';
 interface Props {
   tasks: Task[];
   vehicleMileage: number;
-  onChanged: () => void;
 }
 
-export default function TaskBoard({ tasks, vehicleMileage, onChanged }: Props) {
+export default function TaskBoard({ tasks, vehicleMileage }: Props) {
   const groups = groupTasksByStatus(tasks);
 
   return (
@@ -26,7 +25,7 @@ export default function TaskBoard({ tasks, vehicleMileage, onChanged }: Props) {
             <ul className={styles.list}>
               {groups[status].map((task) => (
                 <li key={task.id}>
-                  <TaskCard task={task} vehicleMileage={vehicleMileage} onChanged={onChanged} />
+                  <TaskCard task={task} vehicleMileage={vehicleMileage} />
                 </li>
               ))}
             </ul>

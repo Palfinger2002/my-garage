@@ -1,3 +1,4 @@
+import 'server-only';
 import type {
   MileageCorrection,
   NewTask,
@@ -9,22 +10,41 @@ import type {
   VehiclePatch,
 } from './types.ts';
 
-// Every call goes to /api/..., which next.config.ts forwards to the API on port 3000.
-// Only call these from the browser (client components): a relative URL needs a browser.
+// Calls the API at API_URL. Only for the Next.js server: pages read with it, Server Actions change
+// with it. 'server-only' breaks the build if a client component imports this file.
 
-export const CANT_REACH_API = "Can't reach the API. Is it running on port 3000?";
+const CANT_REACH_API = "Can't reach the API. Is it running on port 3000?";
+
+// The API answered with an error status. The message is its { error } text.
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
 
 function hasErrorMessage(body: unknown): body is { error: string } {
   return typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string';
 }
 
-// Sends JSON and returns the parsed JSON. On an error status it throws an Error whose message is
-// the API's { error } text, so components can show err.message as it is.
+// Read on every call, not on import: "next build" works without API_URL.
+function baseUrl(): string {
+  const url = process.env.API_URL;
+  if (!url) throw new Error('API_URL is not set. Copy web/.env.example to web/.env');
+  return url;
+}
+
+// Sends JSON and returns the parsed JSON. On an error status it throws an ApiError whose message
+// is the API's { error } text, so components can show err.message as it is.
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const url = `${baseUrl()}${path}`;
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(url, {
       ...init,
+      cache: 'no-store', // always fresh data
       headers: { 'Content-Type': 'application/json', ...init.headers },
     });
   } catch {
@@ -41,9 +61,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   if (!res.ok) {
-    if (hasErrorMessage(body)) throw new Error(body.error);
-    // Not JSON: when the API is down, the Next.js rewrite answers with a plain 500.
-    throw new Error(res.status >= 500 ? CANT_REACH_API : `Request failed (${res.status})`);
+    if (hasErrorMessage(body)) throw new ApiError(body.error, res.status);
+    throw new ApiError(`Request failed (${res.status})`, res.status);
   }
   return body as T;
 }

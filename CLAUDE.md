@@ -62,6 +62,28 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Tests: pure helpers (grouping tasks by status, formatting money) with node:test.
   The UI is checked by hand.
 
+## Current version: Server Components and Server Actions.
+
+In scope:
+
+- Pages (page.tsx) load data from the API on the server (Server Components): no useEffect and no "Loading…" in the browser.
+- The Next.js server calls the API at the address in API_URL (locally http://localhost:3000). web/.env.example has it; .env is not committed.
+- Every change goes through a Server Action: add, edit and delete vehicles and tasks, move a task, the Done form, and the mileage correction. After a change, the page updates with revalidatePath.
+- An API error (400) is shown next to the form, and the values the user typed stay in the form.
+- "use client" only where the user interacts: opening a form, confirming a delete, showing a pending state.
+- loading.tsx, error.tsx and not-found.tsx. An unknown vehicle returns a real 404.
+- Remove the /api rewrite. No browser code calls fetch('/api...').
+- For the user everything works as before: the garage, the vehicle page, every form and button.
+- Web tests, typecheck and build pass after each commit. Claude checks the pages with the Playwright MCP after each commit.
+
+Out of scope:
+
+- The API stays the same; only the caller changes.
+- UI language, labels and the size icon.
+- Automated e2e tests.
+- New packages, deploy.
+- Form validation with Zod: the API already validates.
+
 ## Rules
 
 - All data access goes through api/db/store.ts

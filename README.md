@@ -35,6 +35,14 @@ Later you only need `docker compose up -d --wait`. After pulling new changes, ru
 
 The data is kept in a Docker volume, so it survives a restart of the API or the container. `docker compose stop` stops the database and `docker compose down` removes the container; both keep the data. **`docker compose down -v` deletes the data.** To start over, run `docker compose down -v`, then `docker compose up -d --wait` and `npm run db:deploy`.
 
+### Web app settings
+
+Once, from the project root:
+
+```sh
+cp web/.env.example web/.env  # the address of the API (web/.env is not committed)
+```
+
 ### Run
 
 Start the API first, then the web app, each in its own terminal:
@@ -67,7 +75,7 @@ npm run db:generate  # after editing prisma/schema.prisma: regenerate the Prisma
 
 `npm test` needs PostgreSQL running and `api/.env`. It uses its own databases (`TEST_DATABASE_URL` and the same name with `_2`), creates and migrates them itself, and deletes their data before every test. The development data is not touched. Test files run one at a time, so don't start two test runs at once.
 
-Set `PORT` to use a different port, e.g. `PORT=4000 npm start`. The web app always forwards to port 3000 (set in `web/next.config.ts`), so keep the default when you use it.
+Set `PORT` to use a different port, e.g. `PORT=4000 npm start`. The web app calls the address in `API_URL` (`web/.env`), so change it there too.
 
 ### Web scripts (in `web/`)
 
@@ -81,7 +89,7 @@ npm run typecheck  # generate Next.js route types, then tsc --noEmit
 
 ## Web app
 
-The browser only calls the web app: requests to `/api/...` are forwarded to the API on port 3000.
+The browser only calls the web app. Pages are loaded on the Next.js server, which calls the API at `API_URL`. Changes go through Server Actions, which also run on the Next.js server.
 
 - **Garage** (`/`): lists your vehicles and adds new ones.
 - **Vehicle** (`/vehicles/:id`): vehicle details, money spent and planned, and tasks in three columns (Planned, In progress, Done). You can edit or delete the vehicle (deleting it also deletes its tasks), correct a mistyped mileage, and add, edit or delete a task or move it to another status. Moving it to Done asks for the date, the mileage and, optionally, the actual cost.

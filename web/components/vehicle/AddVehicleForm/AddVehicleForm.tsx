@@ -1,44 +1,26 @@
 'use client';
 
-import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { createVehicle } from '@/lib/api';
-import { parseOptionalNumber } from '@/lib/forms';
-import { VEHICLE_TYPES } from '@/lib/types';
+import { addVehicle } from '@/actions/vehicles';
+import { useServerAction } from '@/lib/useServerAction';
 import ErrorMessage from '@/components/shared/ErrorMessage/ErrorMessage';
 import VehicleFields from '@/components/vehicle/VehicleFields/VehicleFields';
 import styles from '@/components/shared/forms/pageForm.module.css';
 
 // The inputs are not marked "required" on purpose: the API validates, and its message is shown.
 // The inputs are uncontrolled, so the form keeps what was typed when the API says no.
-export default function AddVehicleForm({ onCreated }: { onCreated: () => void }) {
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+export default function AddVehicleForm() {
+  const { error, pending, run } = useServerAction();
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  // onSubmit, not <form action>: React would clear the form even when the API says no.
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    const text = (name: string) => String(data.get(name) ?? '');
-
-    setSaving(true);
-    setError(null);
-    try {
-      await createVehicle({
-        type: VEHICLE_TYPES.find((t) => t === text('type')) ?? VEHICLE_TYPES[0],
-        name: text('name'),
-        make: text('make'),
-        model: text('model'),
-        year: parseOptionalNumber(text('year')),
-        mileage: parseOptionalNumber(text('mileage')),
-      });
-      form.reset();
-      onCreated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong');
-    } finally {
-      setSaving(false);
-    }
+    run(
+      () => addVehicle(data),
+      () => form.reset(),
+    );
   }
 
   return (
@@ -49,8 +31,8 @@ export default function AddVehicleForm({ onCreated }: { onCreated: () => void })
 
       <ErrorMessage message={error} />
 
-      <button type="submit" disabled={saving}>
-        {saving ? 'Adding…' : 'Add vehicle'}
+      <button type="submit" disabled={pending}>
+        {pending ? 'Adding…' : 'Add vehicle'}
       </button>
     </form>
   );
