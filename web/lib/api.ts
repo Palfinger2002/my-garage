@@ -1,3 +1,4 @@
+import 'server-only';
 import type {
   MileageCorrection,
   NewTask,
@@ -9,10 +10,10 @@ import type {
   VehiclePatch,
 } from './types.ts';
 
-// On the server, calls go straight to the API at API_URL. In the browser they still go to /api/...,
-// which next.config.ts forwards to the API; that ends when every form uses a Server Action.
+// Calls the API at API_URL. Only for the Next.js server: pages read with it, Server Actions change
+// with it. 'server-only' breaks the build if a client component imports this file.
 
-export const CANT_REACH_API = "Can't reach the API. Is it running on port 3000?";
+const CANT_REACH_API = "Can't reach the API. Is it running on port 3000?";
 
 // The API answered with an error status. The message is its { error } text.
 export class ApiError extends Error {
@@ -30,7 +31,6 @@ function hasErrorMessage(body: unknown): body is { error: string } {
 
 // Read on every call, not on import: "next build" works without API_URL.
 function baseUrl(): string {
-  if (typeof window !== 'undefined') return '/api';
   const url = process.env.API_URL;
   if (!url) throw new Error('API_URL is not set. Copy web/.env.example to web/.env');
   return url;
@@ -62,8 +62,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   if (!res.ok) {
     if (hasErrorMessage(body)) throw new ApiError(body.error, res.status);
-    // Not JSON: when the API is down, the Next.js rewrite answers with a plain 500.
-    throw new ApiError(res.status >= 500 ? CANT_REACH_API : `Request failed (${res.status})`, res.status);
+    throw new ApiError(`Request failed (${res.status})`, res.status);
   }
   return body as T;
 }

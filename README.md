@@ -75,7 +75,7 @@ npm run db:generate  # after editing prisma/schema.prisma: regenerate the Prisma
 
 `npm test` needs PostgreSQL running and `api/.env`. It uses its own databases (`TEST_DATABASE_URL` and the same name with `_2`), creates and migrates them itself, and deletes their data before every test. The development data is not touched. Test files run one at a time, so don't start two test runs at once.
 
-Set `PORT` to use a different port, e.g. `PORT=4000 npm start`. The web app expects port 3000 (`API_URL` in `web/.env` and the `/api` rewrite in `web/next.config.ts`), so keep the default when you use it.
+Set `PORT` to use a different port, e.g. `PORT=4000 npm start`. The web app calls the address in `API_URL` (`web/.env`), so change it there too.
 
 ### Web scripts (in `web/`)
 
