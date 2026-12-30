@@ -82,7 +82,7 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Rules that depend on stored data (mileage, done) live in the services. The service passes the rule to the store as `check`,
   and the store runs it in the transaction that locks the vehicle, before saving.
 - The one business rule in store.ts: saving a done task raises the vehicle's mileage, in the same transaction.
-- Tests use the test database (its name ends in \_test) and wipe it before every test. Never point tests at the development database.
+- Tests use the test database (its name ends in `_test`) and wipe it before every test. Never point tests at the development database.
 - Prisma packages stay on major version 7.
 - .env is not committed; .env.example is.
 
