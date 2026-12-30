@@ -120,6 +120,25 @@ export function createStore(db: PrismaClient = prisma) {
       });
     },
 
+    // Unlike updateVehicle, this may lower the mileage. check gets the highest mileageAtCompletion of
+    // the vehicle's done tasks (null if there are none). It is read after the lock, and every change to
+    // a task takes the same lock, so it can't change before this save.
+    async correctMileage(
+      id: string,
+      mileage: number,
+      check: (current: { highestDoneMileage: number | null }) => void,
+    ): Promise<Vehicle | null> {
+      return db.$transaction(async (tx) => {
+        if (!(await lockVehicle(tx, id))) return null;
+        const { _max } = await tx.task.aggregate({
+          where: { vehicleId: id, status: 'done' },
+          _max: { mileageAtCompletion: true },
+        });
+        check({ highestDoneMileage: _max.mileageAtCompletion });
+        return toVehicle(await tx.vehicle.update({ where: { id }, data: { mileage } }));
+      });
+    },
+
     // The database deletes the vehicle's tasks with it (onDelete: Cascade).
     async deleteVehicle(id: string): Promise<boolean> {
       const { count } = await db.vehicle.deleteMany({ where: { id } });

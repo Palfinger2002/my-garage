@@ -64,7 +64,20 @@ function isIsoDateOrTimestamp(v: string): boolean {
 }
 
 const DATE_ERROR = 'completedAt must be an ISO date (YYYY-MM-DD) or timestamp';
-const isoDate = z.string({ error: DATE_ERROR }).refine(isIsoDateOrTimestamp, { error: DATE_ERROR });
+
+// Tomorrow in UTC is still allowed: in timezones ahead of UTC it can already be today.
+// Calculated on every check, like the year limit. Date.parse reads YYYY-MM-DD as midnight UTC.
+function isNotInFuture(v: string): boolean {
+  const now = new Date();
+  const dayAfterTomorrow = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 2);
+  return Date.parse(v) < dayAfterTomorrow;
+}
+
+// A value that is not a date can fail both checks; the first error is the one reported.
+const isoDate = z
+  .string({ error: DATE_ERROR })
+  .refine(isIsoDateOrTimestamp, { error: DATE_ERROR })
+  .refine(isNotInFuture, { error: 'completedAt can not be in the future' });
 
 const bodyError = { error: 'Request body must be a JSON object' };
 
@@ -123,6 +136,9 @@ export const newTaskSchema = taskBody.extend({
   priority: taskBody.shape.priority.default('medium'),
 });
 
+// POST /vehicles/:id/mileage-correction
+export const mileageCorrectionSchema = vehicleBody.pick({ mileage: true });
+
 // PATCH bodies: only the fields that are sent are changed. null removes an optional field; required
 // fields can't be null.
 
@@ -154,5 +170,6 @@ export type ApiError = z.infer<typeof apiErrorSchema>;
 // What the client sends: z.input, because fields with a default may be left out.
 export type NewVehicle = z.input<typeof newVehicleSchema>;
 export type NewTask = z.input<typeof newTaskSchema>;
+export type MileageCorrection = z.infer<typeof mileageCorrectionSchema>;
 export type VehiclePatch = z.infer<typeof vehiclePatchSchema>;
 export type TaskPatch = z.infer<typeof taskPatchSchema>;

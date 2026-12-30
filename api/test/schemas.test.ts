@@ -2,6 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert';
 import {
   apiErrorSchema,
+  mileageCorrectionSchema,
   newTaskSchema,
   newVehicleSchema,
   summarySchema,
@@ -60,6 +61,12 @@ const examples = [
     schema: vehiclePatchSchema,
     valid: [{}, { name: 'New' }, { year: null }],
     invalid: [{ name: null }, { mileage: null }, { year: 1899 }],
+  },
+  {
+    name: 'mileageCorrectionSchema',
+    schema: mileageCorrectionSchema,
+    valid: [{ mileage: 0 }, { mileage: 100.5 }],
+    invalid: [{}, { mileage: null }, { mileage: -1 }, { mileage: '5' }],
   },
   {
     name: 'taskPatchSchema',

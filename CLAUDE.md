@@ -42,7 +42,7 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Import only types from `@my-garage/shared` in web/ (a normal import sends Zod to the browser). The lists for
   selects come from `@my-garage/shared/options`.
 - Pages and their data loading live next to the route: `app/<route>/_components/`
-  (e.g. app/vehicles/[id]/_components/VehicleView.tsx).
+  (e.g. app/vehicles/[id]/\_components/VehicleView.tsx).
 - Reusable components live in web/components, grouped by feature: garage/, vehicle/, tasks/, shared/.
   A feature folder may import from components/shared/, but not from another feature.
 - Form fields shared by the add and edit forms live in one component (e.g. tasks/TaskFields).
@@ -57,25 +57,29 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Tests: pure helpers (grouping tasks by status, formatting money) with node:test.
   The UI is checked by hand.
 
-## Current version: service layer
+## Current version: knowm limitations
 
 In scope:
 
-- New folder `api/services` with services for vehicles and tasks.
-- Routes handle only HTTP: they read params and body, call a service, and turn the result into a status code and JSON.
-- Services hold the business rules: validation with the schemas, the done rule, the mileage rule, the spent/planned summary, and deciding when something is not found.
-- `store.ts` work only with database. No business rules and no direct calls to store.
-- Rules that depend on stored data are still checked under the vehicle lock, in the same transaction as the save. The plan proposes how.
-- The plan proposes how a service reports "not found" and "rule broken", so routes answer 404 or 400 with the same texts as now.
-- All 401 existing tests pass without changes.. New tests check the services directly, without HTTP.
+- Future dates: completedAt later than tomorrow (server time, UTC) returns 400, on POST and PATCH
+  when completedAt is sent. Error text: "completedAt can not be in the future".
+- Mileage correction: a separate, explicit action that can lower a vehicle's mileage. The plan proposes how.
+- It can't go below the highest mileageAtCompletion among the vehicle's done tasks;
+  then it returns 400, and the error text names that value.
+- The normal PATCH doesn't change: it still can't lower the mileage.
+- The correction is checked under the same vehicle lock as the other rules.
+- Web: a "Correct mileage" button with a small form on the vehicle page; API errors are shown as elsewhere.
+- README: remove the two fixed limitations from "Known limitations"; the third one stays.
+- Tests first. Existing tests don't change, except those that expected a future date to be accepted.
+  The plan lists them and explains why each one changes.
 
 Out of scope:
 
-- Any change in API behaviour: status codes, error texts, responses.
-- New business rules (future dates, correcting a wrong mileage): that is the next step.
-- Changes to the database schema or migrations.
-- `web/` and `shared/`.
+- The third limitation (a done task dated today with a mileage below the vehicle's)
+- Database schema changes and migrations: the highest mileage among tasks comes from a query.
+- Other changes in `web/`.
 - New packages.
+- Deploy.
 
 ## Rules
 
@@ -97,7 +101,7 @@ Out of scope:
 - Rules that depend on stored data (mileage, done) live in the services. The service passes the rule to the store as `check`,
   and the store runs it in the transaction that locks the vehicle, before saving.
 - The one business rule in store.ts: saving a done task raises the vehicle's mileage, in the same transaction.
-- Tests use the test database (its name ends in _test) and wipe it before every test. Never point tests at the development database.
+- Tests use the test database (its name ends in \_test) and wipe it before every test. Never point tests at the development database.
 - Prisma packages stay on major version 7.
 - .env is not committed; .env.example is.
 

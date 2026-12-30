@@ -1023,3 +1023,54 @@ describe('saving a task as done raises the vehicle mileage', () => {
     assert.strictEqual((await request(app).patch(`/vehicles/${car.id}`).send({ mileage: 125000 })).status, 200);
   });
 });
+
+describe('completedAt in the future', () => {
+  const FUTURE = { error: 'completedAt can not be in the future' };
+  // The date in UTC, some days from now.
+  const dayFromNow = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+  test('POST returns 400 and stores nothing, for every status', async () => {
+    for (const status of ['planned', 'in_progress', 'done']) {
+      const res = await request(app).post(tasksUrl()).send(validTask({ status, completedAt: dayFromNow(3) }));
+
+      assert.strictEqual(res.status, 400);
+      assert.deepStrictEqual(res.body, FUTURE);
+    }
+    assert.deepStrictEqual(await store.listTasks(vehicle.id), []);
+    assert.deepStrictEqual(await store.getVehicle(vehicle.id), vehicle);
+  });
+
+  test('PATCH returns 400 and changes nothing', async () => {
+    const t = await createTask();
+
+    const res = await request(app).patch(taskUrl(t.id)).send({ title: 'New', completedAt: dayFromNow(3) });
+
+    assert.strictEqual(res.status, 400);
+    assert.deepStrictEqual(res.body, FUTURE);
+    assert.deepStrictEqual(await store.getTask(vehicle.id, t.id), t);
+  });
+
+  test('tomorrow is accepted on POST and PATCH', async () => {
+    const completedAt = dayFromNow(1);
+    const t = await createTask({ completedAt });
+    assert.strictEqual(t.completedAt, completedAt);
+
+    const res = await request(app).patch(taskUrl(t.id)).send({ completedAt });
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.body.completedAt, completedAt);
+  });
+
+  test('a task saved with a future date before this rule can still be edited, and the date removed', async () => {
+    const completedAt = dayFromNow(30);
+    const t = (await store.createTask(vehicle.id, { ...validTask(), completedAt } as Omit<Task, 'id' | 'vehicleId'>))!;
+
+    const edited = await request(app).patch(taskUrl(t.id)).send({ notes: 'edited' });
+    assert.strictEqual(edited.status, 200);
+    assert.strictEqual(edited.body.completedAt, completedAt);
+
+    const removed = await request(app).patch(taskUrl(t.id)).send({ completedAt: null });
+    assert.strictEqual(removed.status, 200);
+    assert.strictEqual('completedAt' in removed.body, false);
+  });
+});

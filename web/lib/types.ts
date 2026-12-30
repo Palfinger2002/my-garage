@@ -1,6 +1,7 @@
 // The domain types come from the Zod schemas in shared/schemas.ts. Change fields there, not here.
 // Import only types from '@my-garage/shared': a normal import would send Zod to the browser.
 export type {
+  MileageCorrection,
   NewTask,
   NewVehicle,
   Summary,

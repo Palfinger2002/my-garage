@@ -20,7 +20,7 @@
   border-color: var(--accent);
 }
 
-/* The confirm box is made for a task card; on the page it should not stretch across. */
+/* The confirm box and the mileage form are made for a task card; on the page they should not stretch across. */
 .confirm {
   max-width: 28rem;
 }

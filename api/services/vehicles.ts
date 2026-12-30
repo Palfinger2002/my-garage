@@ -1,6 +1,6 @@
 import type { Store } from '../db/store.ts';
 import type { Summary, Task, Vehicle } from '../types.ts';
-import { validateVehicle } from '../validation.ts';
+import { validateMileageCorrection, validateVehicle } from '../validation.ts';
 import { NotFoundError, RuleError } from './errors.ts';
 
 export type VehicleService = ReturnType<typeof createVehicleService>;
@@ -10,6 +10,14 @@ const VEHICLE_NOT_FOUND = 'Vehicle not found';
 // A vehicle's mileage can't decrease. next is undefined when the change doesn't touch it.
 function checkMileage(current: number, next: number | undefined): void {
   if (next !== undefined && next < current) throw new RuleError(`mileage can not decrease (current: ${current})`);
+}
+
+// A correction may lower the mileage, but not below the service history. highest is null when the
+// vehicle has no done tasks.
+function checkCorrection(highest: number | null, next: number): void {
+  if (highest !== null && next < highest) {
+    throw new RuleError(`mileage can not be lower than ${highest}, the highest mileage of a done task`);
+  }
 }
 
 // Money totals are rounded to 2 decimals, so 0.1 + 0.2 reports 0.3. Only the total is rounded.
@@ -56,6 +64,21 @@ export function createVehicleService(store: Store) {
       // null: deleted after the check above.
       if (!updated) throw new NotFoundError(VEHICLE_NOT_FOUND);
       return updated;
+    },
+
+    // For fixing a mistake: the only way to lower the mileage.
+    async correctMileage(id: string, body: unknown): Promise<Vehicle> {
+      // Before the body, as in update.
+      if (!(await store.getVehicle(id))) throw new NotFoundError(VEHICLE_NOT_FOUND);
+      const { value, error } = validateMileageCorrection(body);
+      if (error !== undefined) throw new RuleError(error);
+      // The store runs the check under the lock, with the tasks as they are at that moment.
+      const corrected = await store.correctMileage(id, value.mileage, (current) =>
+        checkCorrection(current.highestDoneMileage, value.mileage),
+      );
+      // null: deleted after the check above.
+      if (!corrected) throw new NotFoundError(VEHICLE_NOT_FOUND);
+      return corrected;
     },
 
     async remove(id: string): Promise<void> {

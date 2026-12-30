@@ -141,6 +141,70 @@ describe('update', () => {
   });
 });
 
+describe('correctMileage', () => {
+  const addTask = (id: string, mileageAtCompletion: number, status: Task['status'] = 'done') =>
+    store.createTask(id, {
+      title: 'T',
+      category: 'repair',
+      status,
+      priority: 'low',
+      completedAt: '2026-12-01',
+      mileageAtCompletion,
+    });
+  const tooLow = (highest: number) =>
+    ruleBroken(`mileage can not be lower than ${highest}, the highest mileage of a done task`);
+
+  test('without done tasks any mileage is allowed, lower or higher', async () => {
+    const vehicle = await vehicles.create({ ...body, mileage: 100 });
+    await addTask(vehicle.id, 90, 'planned');
+
+    assert.deepStrictEqual(await vehicles.correctMileage(vehicle.id, { mileage: 0 }), { ...vehicle, mileage: 0 });
+    assert.strictEqual((await vehicles.correctMileage(vehicle.id, { mileage: 200 })).mileage, 200);
+    assert.strictEqual((await vehicles.get(vehicle.id)).mileage, 200);
+  });
+
+  test('refuses a mileage below the highest done task and saves nothing', async () => {
+    const vehicle = await vehicles.create({ ...body, mileage: 100 });
+    await addTask(vehicle.id, 50);
+    await addTask(vehicle.id, 40);
+
+    await assert.rejects(vehicles.correctMileage(vehicle.id, { mileage: 49.9 }), tooLow(50));
+
+    assert.deepStrictEqual(await vehicles.get(vehicle.id), vehicle);
+  });
+
+  test('allows exactly the mileage of the highest done task', async () => {
+    const { id } = await vehicles.create({ ...body, mileage: 100 });
+    await addTask(id, 50);
+
+    assert.strictEqual((await vehicles.correctMileage(id, { mileage: 50 })).mileage, 50);
+  });
+
+  test('a done task at mileage 0 is a limit too, not a missing one', async () => {
+    const { id } = await vehicles.create({ ...body, mileage: 100 });
+    await addTask(id, 0);
+
+    assert.strictEqual((await vehicles.correctMileage(id, { mileage: 0 })).mileage, 0);
+  });
+
+  test('refuses an invalid body', async () => {
+    const { id } = await vehicles.create(body);
+
+    await assert.rejects(vehicles.correctMileage(id, {}), ruleBroken('mileage is required'));
+    await assert.rejects(vehicles.correctMileage(id, { mileage: '5' }), ruleBroken('mileage must be a number >= 0'));
+  });
+
+  test('an unknown vehicle is not found, even when the body is invalid or it was just deleted', async () => {
+    await assert.rejects(vehicles.correctMileage('missing', { mileage: 1 }), notFound);
+    await assert.rejects(vehicles.correctMileage('missing', {}), notFound);
+
+    const old = await vehicles.create(body);
+    await vehicles.remove(old.id);
+    const late = createVehicleService({ ...store, getVehicle: async () => old });
+    await assert.rejects(late.correctMileage(old.id, { mileage: 1 }), notFound);
+  });
+});
+
 describe('summary', () => {
   const task = (overrides: Partial<Task>) =>
     ({ title: 'T', category: 'repair', status: 'planned', priority: 'low', ...overrides }) as const;

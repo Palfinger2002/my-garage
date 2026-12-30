@@ -25,6 +25,10 @@ export function vehiclesRouter(vehicles: VehicleService) {
     res.json(await vehicles.update(req.params.id, req.body));
   });
 
+  router.post('/:id/mileage-correction', async (req, res) => {
+    res.json(await vehicles.correctMileage(req.params.id, req.body));
+  });
+
   router.delete('/:id', async (req, res) => {
     await vehicles.remove(req.params.id);
     res.status(204).end();

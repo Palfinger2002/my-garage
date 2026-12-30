@@ -84,7 +84,7 @@ npm run typecheck  # generate Next.js route types, then tsc --noEmit
 The browser only calls the web app: requests to `/api/...` are forwarded to the API on port 3000.
 
 - **Garage** (`/`): lists your vehicles and adds new ones.
-- **Vehicle** (`/vehicles/:id`): vehicle details, money spent and planned, and tasks in three columns (Planned, In progress, Done). You can edit or delete the vehicle (deleting it also deletes its tasks), and add, edit or delete a task or move it to another status. Moving it to Done asks for the date, the mileage and, optionally, the actual cost.
+- **Vehicle** (`/vehicles/:id`): vehicle details, money spent and planned, and tasks in three columns (Planned, In progress, Done). You can edit or delete the vehicle (deleting it also deletes its tasks), correct a mistyped mileage, and add, edit or delete a task or move it to another status. Moving it to Done asks for the date, the mileage and, optionally, the actual cost.
 
 Money is shown in hryvnias and distances in kilometres.
 
@@ -96,6 +96,7 @@ Money is shown in hryvnias and distances in kilometres.
 | GET | `/vehicles` | List vehicles | 200 + array |
 | GET | `/vehicles/:id` | Get a vehicle | 200 + vehicle |
 | PATCH | `/vehicles/:id` | Update the fields you send | 200 + vehicle |
+| POST | `/vehicles/:id/mileage-correction` | Correct the mileage, also to a lower value | 200 + vehicle |
 | DELETE | `/vehicles/:id` | Delete a vehicle and all its tasks | 204 |
 | GET | `/vehicles/:id/summary` | Money spent and planned for a vehicle | 200 + `{ spent, planned }` |
 | POST | `/vehicles/:id/tasks` | Create a task for a vehicle | 201 + task |
@@ -108,7 +109,7 @@ In the summary, `spent` is the sum of `actualCost` of the vehicle's `done` tasks
 
 Errors are always JSON `{ "error": "message" }`:
 
-- **400**: invalid input, including malformed JSON and a missing or non-object body. Also a vehicle PATCH with a `mileage` lower than the vehicle's current one; nothing in the patch is applied. Also a task that would be `done` without `completedAt` or `mileageAtCompletion`.
+- **400**: invalid input, including malformed JSON and a missing or non-object body. Also a vehicle PATCH with a `mileage` lower than the vehicle's current one; nothing in the patch is applied. Also a task that would be `done` without `completedAt` or `mileageAtCompletion`, a `completedAt` in the future, and a mileage correction below the vehicle's highest done task.
 - **404**: unknown vehicle or task, or an unknown route. A task is only reachable through its own vehicle's URL. For task routes the vehicle is checked first, then the task, then the body.
 
 Request bodies are JSON. On POST and PATCH, `id`, `vehicleId` and unknown fields are ignored. PATCH validates only the fields you send and leaves the others untouched (defaults are applied on create only).
@@ -125,7 +126,7 @@ Request bodies are JSON. On POST and PATCH, `id`, `vehicleId` and unknown fields
 | `make` | yes | non-empty string | |
 | `model` | yes | non-empty string | |
 | `year` | no | integer from 1900 to next year | not set |
-| `mileage` | no | number >= 0; a PATCH can't set it below the current value (400), the same value is fine | `0` |
+| `mileage` | no | number >= 0; a PATCH can't set it below the current value (400), the same value is fine; to lower it, use the mileage correction | `0` |
 
 ### Task
 
@@ -139,13 +140,15 @@ Request bodies are JSON. On POST and PATCH, `id`, `vehicleId` and unknown fields
 | `priority` | no | `low`, `medium` or `high` | `medium` |
 | `estimatedCost` | no | number >= 0 | not set |
 | `actualCost` | no | number >= 0 | not set |
-| `completedAt` | only when `status` is `done` | ISO date `YYYY-MM-DD` or ISO timestamp with timezone, e.g. `2026-12-01T10:30:00Z`; impossible dates like `2026-02-30` are rejected | not set |
+| `completedAt` | only when `status` is `done` | ISO date `YYYY-MM-DD` or ISO timestamp with timezone, e.g. `2026-12-01T10:30:00Z`; impossible dates like `2026-02-30` are rejected, and so are dates later than tomorrow (server time, UTC) | not set |
 | `mileageAtCompletion` | only when `status` is `done` | number >= 0 (`0` counts as given) | not set |
 | `notes` | no | string (may be empty) | not set |
 
 Any valid `status` can be set at any time (no transition rules). A task with status `done` is the service history, so it must have both `completedAt` and `mileageAtCompletion`, on POST and on PATCH. On PATCH the fields already stored on the task count, so `{"status":"done"}` alone works if the task already has both. If either is missing after the change the request fails with 400 and nothing is saved. The server never fills them in.
 
 **Mileage follows done tasks.** Whenever a task is saved with status `done` (created, or updated so that it is `done`) and its `mileageAtCompletion` is above the vehicle's `mileage`, the vehicle's `mileage` is raised to that value. A lower value is allowed (past records) and leaves the vehicle alone. `planned` and `in_progress` tasks never change it, and moving a task back from `done` or deleting it never lowers it.
+
+**Correcting the mileage.** `POST /vehicles/:id/mileage-correction` with `{ "mileage": 120000 }` is the only way to lower a vehicle's mileage. It can't go below the highest `mileageAtCompletion` of the vehicle's `done` tasks: the request fails with 400 and the error names that value. If a mistyped task raised the mileage, fix or delete that task first, then correct the vehicle.
 
 ## Example
 
@@ -170,7 +173,6 @@ curl -X PATCH http://localhost:3000/vehicles/VEHICLE_ID/tasks/TASK_ID \
 
 ## Known limitations
 
-- A mistyped `mileageAtCompletion` on a done task (say `1200000` instead of `120000`) raises the vehicle's mileage. Because a vehicle's mileage can't be lowered, it can't be corrected afterwards: fixing or deleting the task does not bring it back down. The value is stored in the database, so a restart doesn't reset it either.
-- Task dates (`completedAt`) in the future are accepted, and so is a done task dated today with a `mileageAtCompletion` below the vehicle's `mileage` (it counts as a past record and leaves the vehicle's mileage alone).
+- A done task dated today with a `mileageAtCompletion` below the vehicle's `mileage` is accepted (it counts as a past record and leaves the vehicle's mileage alone).
 - Text containing the NUL character (`\u0000` in a JSON body, or `%00` in an id in the URL) returns 500: PostgreSQL can't store it.
 - An unpaired surrogate in text (e.g. `\ud800`) is saved as the replacement character `�`.
