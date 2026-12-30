@@ -40,7 +40,7 @@ export default function EditVehicleForm({ vehicle, onSaved, onCancel }: Props) {
         <button type="submit" disabled={pending}>
           {pending ? 'Saving…' : 'Save'}
         </button>
-        <button type="button" className={styles.secondary} onClick={onCancel} disabled={pending}>
+        <button type="button" onClick={onCancel} disabled={pending}>
           Cancel
         </button>
       </div>

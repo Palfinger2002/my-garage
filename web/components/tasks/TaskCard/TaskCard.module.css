@@ -1,9 +1,9 @@
 .card {
-  padding: 0.6rem 0.75rem;
+  padding: 0.6rem var(--space-3);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-s);
   background: var(--card);
-  font-size: 0.9rem;
+  font-size: var(--text-m);
   overflow-wrap: anywhere;
 }
 
@@ -17,12 +17,12 @@
 }
 
 .card .meta {
-  margin-bottom: 0.25rem;
+  margin-bottom: var(--space-1);
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--text-s);
 }
 
 .card .notes {
-  margin-top: 0.25rem;
+  margin-top: var(--space-1);
   white-space: pre-wrap;
 }
