@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { startTransition, useState } from 'react';
 import { deleteTask, updateTask } from '@/lib/api';
 import { nextStatuses, STATUS_LABELS } from '@/lib/tasks';
 import type { Task, TaskStatus } from '@/lib/types';
@@ -64,9 +64,14 @@ export default function TaskActions({ task, vehicleMileage }: Props) {
           message={`Delete "${task.title}"?`}
           onCancel={() => setMode('buttons')}
           onConfirm={async () => {
-            await deleteTask(task.vehicleId, task.id);
+            try {
+              await deleteTask(task.vehicleId, task.id);
+            } catch (err) {
+              return { error: err instanceof Error ? err.message : 'Something went wrong' };
+            }
             // No setMode: the card keeps "Deleting…" until the refresh removes it.
-            router.refresh();
+            startTransition(() => router.refresh());
+            return { error: null };
           }}
         />
       )}

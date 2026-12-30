@@ -1,9 +1,8 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { deleteVehicle } from '@/lib/api';
+import { removeVehicle } from '@/actions/vehicles';
 import { deleteVehicleMessage } from '@/lib/tasks';
 import type { Vehicle } from '@/lib/types';
 import ConfirmDelete from '@/components/shared/ConfirmDelete/ConfirmDelete';
@@ -22,13 +21,11 @@ interface Props {
 type Mode = 'buttons' | 'edit' | 'correct' | 'delete';
 
 export default function VehicleControls({ vehicle, taskCount, children }: Props) {
-  const router = useRouter();
   const [mode, setMode] = useState<Mode>('buttons');
 
+  // The Server Action has already updated the page's data.
   function handleSaved() {
     setMode('buttons');
-    // Loads the page's data on the server again.
-    router.refresh();
   }
 
   return (
@@ -61,11 +58,8 @@ export default function VehicleControls({ vehicle, taskCount, children }: Props)
           <ConfirmDelete
             message={`Delete "${vehicle.name}"? ${deleteVehicleMessage(taskCount)}`}
             onCancel={() => setMode('buttons')}
-            onConfirm={async () => {
-              await deleteVehicle(vehicle.id);
-              // Back to the garage; "Deleting…" stays until the page changes.
-              router.push('/');
-            }}
+            // On success the action opens the garage; "Deleting…" stays until then.
+            onConfirm={() => removeVehicle(vehicle.id)}
           />
         </div>
       )}

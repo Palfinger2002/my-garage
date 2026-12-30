@@ -1,10 +1,9 @@
 'use client';
 
-import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { correctMileage } from '@/lib/api';
-import { parseClearableNumber } from '@/lib/forms';
+import { correctVehicleMileage } from '@/actions/vehicles';
 import type { Vehicle } from '@/lib/types';
+import { useServerAction } from '@/lib/useServerAction';
 import ErrorMessage from '@/components/shared/ErrorMessage/ErrorMessage';
 import styles from '@/components/shared/forms/cardForm.module.css';
 
@@ -17,24 +16,13 @@ interface Props {
 // For fixing a mistyped mileage: unlike the edit form, it can lower it. The API refuses a value below
 // the highest done task and names that value; its message is shown.
 export default function CorrectMileageForm({ vehicle, onSaved, onCancel }: Props) {
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const { error, pending, run } = useServerAction();
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  // onSubmit, not <form action>: React would clear the form even when the API says no.
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-
-    setSaving(true);
-    setError(null);
-    try {
-      const mileage = parseClearableNumber(String(data.get('mileage') ?? ''), 'Mileage');
-      if (mileage === null) throw new Error('Mileage is required');
-      await correctMileage(vehicle.id, { mileage });
-      onSaved();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong');
-      setSaving(false);
-    }
+    run(() => correctVehicleMileage(vehicle.id, data), onSaved);
   }
 
   return (
@@ -47,10 +35,10 @@ export default function CorrectMileageForm({ vehicle, onSaved, onCancel }: Props
       <ErrorMessage message={error} />
 
       <div className={styles.buttons}>
-        <button type="submit" disabled={saving}>
-          {saving ? 'Saving…' : 'Save'}
+        <button type="submit" disabled={pending}>
+          {pending ? 'Saving…' : 'Save'}
         </button>
-        <button type="button" onClick={onCancel} disabled={saving}>
+        <button type="button" onClick={onCancel} disabled={pending}>
           Cancel
         </button>
       </div>
