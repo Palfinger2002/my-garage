@@ -85,6 +85,7 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Tests use the test database (its name ends in `_test`) and wipe it before every test. Never point tests at the development database.
 - Prisma packages stay on major version 7.
 - .env is not committed; .env.example is.
+- After a change in web/, check the affected pages in the browser with the Playwright MCP.
 
 ## Commands
 
