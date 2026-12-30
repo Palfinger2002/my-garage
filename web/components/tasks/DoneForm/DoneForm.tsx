@@ -36,7 +36,7 @@ export default function DoneForm({ task, vehicleMileage, onSaved, onCancel }: Pr
         <input name="mileageAtCompletion" type="text" inputMode="decimal" defaultValue={vehicleMileage} />
       </label>
       <label className={styles.field}>
-        Actual cost, ₴ (optional)
+        Actual cost, UAH (optional)
         {/* Prefilled with the cost the task already has. Emptying it removes the cost. */}
         <input name="actualCost" type="text" inputMode="decimal" defaultValue={task.actualCost ?? ''} />
       </label>

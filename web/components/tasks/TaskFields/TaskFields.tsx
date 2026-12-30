@@ -40,7 +40,7 @@ export default function TaskFields({ task, fieldClassName }: Props) {
         </select>
       </label>
       <label className={fieldClassName}>
-        Estimated cost, ₴ (optional)
+        Estimated cost, UAH (optional)
         {/* Text, not number: a number input can drop "12,5" before the form parses it. */}
         <input
           name="estimatedCost"
@@ -53,7 +53,7 @@ export default function TaskFields({ task, fieldClassName }: Props) {
       {task && (
         <>
           <label className={fieldClassName}>
-            Actual cost, ₴ (optional)
+            Actual cost, UAH (optional)
             <input name="actualCost" type="text" inputMode="decimal" defaultValue={task.actualCost ?? ''} />
           </label>
           <label className={fieldClassName}>
