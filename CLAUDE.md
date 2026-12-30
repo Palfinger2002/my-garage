@@ -45,44 +45,23 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 - Types for Vehicle, Task and the summary come from `shared/schemas.ts`. `web/lib/types.ts` only re-exports them.
 - Import only types from `@my-garage/shared` in web/ (a normal import sends Zod to the browser). The lists for
   selects come from `@my-garage/shared/options`.
-- Pages and their data loading live next to the route: `app/<route>/_components/`
-  (e.g. `app/vehicles/[id]/_components/VehicleView.tsx`).
+- Pages (page.tsx) load their data on the server. Parts of a page that only it uses live next to it in
+  `app/<route>/_components/` (e.g. `app/vehicles/[id]/_components/VehicleControls.tsx`).
 - Reusable components live in web/components, grouped by feature: garage/, vehicle/, tasks/, shared/.
   A feature folder may import from components/shared/, but not from another feature.
 - Form fields shared by the add and edit forms live in one component (e.g. tasks/TaskFields).
 - Components and pages import with the @/ alias (e.g. @/lib/api). Files in lib/ import each
   other with relative paths and the .ts extension, because node:test runs them directly.
-- The web app calls the API only through a Next.js rewrite: `/api/*` -> `http://localhost:3000/*`.
+- Only the Next.js server calls the API, at the address in API_URL (web/.env.example). The browser never calls it.
+  `web/lib/api.ts` starts with `import 'server-only'`, so the build fails if a client component imports it.
 - Garage page (/): list of vehicles and a form to add one.
 - Vehicle page (/vehicles/[id]): vehicle details, spent/planned summary, and tasks
   in three columns: Planned, In progress, Done. Forms to add, edit and delete tasks,
   buttons to move a task to another status, editing and deleting the vehicle,
   and a form to correct the mileage.
 - API errors ({ error }) are shown to the user.
-- Tests: pure helpers (grouping tasks by status, formatting money) with node:test.
-  The UI is checked by hand.
-
-## Current version: Server Components and Server Actions.
-
-In scope:
-
-- Pages (page.tsx) load data from the API on the server (Server Components): no useEffect and no "Loading…" in the browser.
-- The Next.js server calls the API at the address in API_URL (locally http://localhost:3000). web/.env.example has it; .env is not committed.
-- Every change goes through a Server Action: add, edit and delete vehicles and tasks, move a task, the Done form, and the mileage correction. After a change, the page updates with revalidatePath.
-- An API error (400) is shown next to the form, and the values the user typed stay in the form.
-- "use client" only where the user interacts: opening a form, confirming a delete, showing a pending state.
-- loading.tsx, error.tsx and not-found.tsx. An unknown vehicle returns a real 404.
-- Remove the /api rewrite. No browser code calls fetch('/api...').
-- For the user everything works as before: the garage, the vehicle page, every form and button.
-- Web tests, typecheck and build pass after each commit. Claude checks the pages with the Playwright MCP after each commit.
-
-Out of scope:
-
-- The API stays the same; only the caller changes.
-- UI language, labels and the size icon.
-- Automated e2e tests.
-- New packages, deploy.
-- Form validation with Zod: the API already validates.
+- Tests: pure helpers with node:test (formatting, grouping tasks, turning form data into API bodies in lib/requests.ts).
+  The UI is checked with the Playwright MCP and by hand.
 
 ## Rules
 
@@ -108,6 +87,15 @@ Out of scope:
 - Prisma packages stay on major version 7.
 - .env is not committed; .env.example is.
 - After a change in web/, check the affected pages in the browser with the Playwright MCP.
+- Every change goes through a Server Action in `web/actions/`. It calls `runAction`, which returns
+  `{ error }` instead of throwing (in production Next.js hides the text of thrown errors) and calls revalidatePath.
+- Forms use onSubmit with `useServerAction`, not `<form action>`: React would clear the form even when the API says no,
+  and the typed values must stay.
+- "use client" only for parts the user interacts with. A card that only shows data stays on the server,
+  its buttons live in a separate client component (e.g. TaskCard and TaskActions).
+- `app/(garage)/` is a route group: the parentheses group files without adding to the URL.
+- The vehicle layout checks that the vehicle exists before loading.tsx is sent, so an unknown vehicle gets a real 404.
+- `useServerAction` uses `unstable_rethrow`: check it first when upgrading Next.js.
 
 ## Commands
 
