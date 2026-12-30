@@ -39,3 +39,9 @@
 .buttons .danger:active:enabled {
   background: var(--error-hover);
 }
+
+@media (max-width: 48rem) {
+  .buttons button {
+    flex: 1;
+  }
+}

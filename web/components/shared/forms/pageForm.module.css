@@ -3,7 +3,7 @@
   display: grid;
   gap: var(--space-3);
   max-width: 24rem;
-  margin-top: var(--space-6);
+  margin-top: var(--space-5);
   padding: var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-m);
@@ -23,4 +23,15 @@
 
 .form button {
   justify-self: start;
+}
+
+/* Phones and tablets: the form and its button take the full width. */
+@media (max-width: 48rem) {
+  .form {
+    max-width: none;
+  }
+
+  .form button {
+    justify-self: stretch;
+  }
 }

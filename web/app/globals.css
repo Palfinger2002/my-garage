@@ -31,6 +31,9 @@
   --text-xl: 1.25rem;
   --text-2xl: 1.75rem;
 
+  /* Space between the screen edge and the content. */
+  --page-padding: var(--space-5);
+
   /* Height of buttons and fields. */
   --control-height: 2.25rem;
 }
@@ -64,7 +67,8 @@ a:where(:active) {
 }
 
 .site-header {
-  padding: var(--space-3) var(--space-5);
+  /* At the sides: the same place where the content of .site-main starts. */
+  padding: var(--space-3) max(var(--page-padding), (100% - 72rem) / 2 + var(--page-padding));
   background: var(--card);
   border-bottom: 1px solid var(--border);
   font-weight: 600;
@@ -89,7 +93,7 @@ a:where(:active) {
 .site-main {
   max-width: 72rem;
   margin: 0 auto;
-  padding: var(--space-5);
+  padding: var(--page-padding);
 }
 
 /*
@@ -157,4 +161,38 @@ a:where(:active) {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+@media (max-width: 48rem) {
+  :root {
+    --page-padding: var(--space-4);
+  }
+}
+
+/* Narrow or touch screens: everything you tap is at least 44px high. */
+@media (max-width: 48rem), (pointer: coarse) {
+  :root {
+    --control-height: 2.75rem;
+  }
+
+  :where(button) {
+    min-height: var(--control-height);
+  }
+
+  /* At least 16px, or iOS zooms in when a field gets the focus. */
+  :where(input, select, textarea) {
+    font-size: 1rem;
+  }
+
+  /* The header link and "Back to the garage". */
+  .site-header a,
+  .site-main p > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-height);
+  }
+
+  .site-header {
+    padding-block: 0;
+  }
 }

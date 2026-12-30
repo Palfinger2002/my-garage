@@ -22,3 +22,9 @@
 .buttons button {
   padding: var(--space-1) var(--space-3);
 }
+
+@media (max-width: 48rem) {
+  .buttons button {
+    flex: 1;
+  }
+}

@@ -26,3 +26,21 @@
 .confirm {
   max-width: 28rem;
 }
+
+@media (max-width: 48rem) {
+  .confirm {
+    max-width: none;
+  }
+}
+
+/* Phones: Edit and Correct side by side, Delete on its own full row. */
+@media (max-width: 30rem) {
+  .actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .actions .delete {
+    grid-column: 1 / -1;
+  }
+}

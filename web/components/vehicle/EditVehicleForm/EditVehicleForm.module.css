@@ -25,3 +25,13 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+@media (max-width: 48rem) {
+  .form {
+    max-width: none;
+  }
+
+  .buttons button {
+    flex: 1;
+  }
+}

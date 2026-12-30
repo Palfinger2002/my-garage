@@ -20,7 +20,7 @@
 
 .heading {
   margin: 0 0 var(--space-3);
-  font-size: 1rem;
+  font-size: var(--text-l);
 }
 
 .count {
