@@ -60,31 +60,31 @@ Personal app to track repairs, replacements and upgrades for my vehicles
   buttons to move a task to another status, editing and deleting the vehicle,
   and a form to correct the mileage.
 - API errors ({ error }) are shown to the user.
+- Numbers use the uk-UA format with English units: money as "1 650,50 UAH", distance as "120 000 km"
+  (web/lib/format.ts), also in form labels.
+- API values are shown with readable labels (web/lib/labels.ts), e.g. "In progress". The values sent to the API don't change.
+- The site icon is web/app/icon.svg. The README has screenshots of the garage and vehicle pages
+  (docs/screenshots/), taken with the Playwright MCP; retake them when those pages change visibly.
 - Tests: pure helpers with node:test (formatting, grouping tasks, turning form data into API bodies in lib/requests.ts).
   The UI is checked with the Playwright MCP and by hand.
 
-## Current version: polish
+## Styles
 
-In scope:
+- CSS Modules and globals.css only.
+- Shared values (colours, spacing, radius, font sizes, control height) are variables in web/app/globals.css.
+- The base look of buttons and fields is in globals.css, in `:where()` so a module class can override it.
+  A plain button is secondary, a submit button is primary. Don't copy these rules into modules.
+- Every control has hover (only under `@media (hover: hover)`), active and disabled states, and a visible
+  `:focus-visible` outline. Contrast: at least 4.5:1 for text, 3:1 for control borders.
+- Movement and transitions only under `prefers-reduced-motion: no-preference`.
+- The layout works on a phone, a tablet and a desktop: up to 48rem forms take the full width;
+  below 60rem the task columns stack; up to 48rem or with a touch pointer, tap targets are at least 44px
+  and field text at least 16px (iOS zooms in otherwise).
+- A button that leads to deleting has red text; the button that really deletes is filled red.
 
-- Numbers keep the uk-UA format, with English units: money as "1 650,50 UAH", distance as "120 000 km".
-  The same everywhere: cards, summary, form labels (no more "грн", "₴" or "км").
-- Readable labels for the API values: categories (Repair, Replace, Upgrade, Maintenance),
-  statuses (Planned, In progress, Done), priorities (Low, Medium, High) and vehicle types (Car, Scooter,
-  Motorcycle), in cards, columns, vehicle details and selects.
-  The values sent to the API don't change.
-- A site icon (no more 404 for the favicon).
-- README: screenshots of the garage page and the vehicle page, taken with the Playwright MCP.
-- Tests first. The format tests change for the new units: the plan lists them and explains why.
-- UI comfort: clear hover, focus and active states; vehicle cards look clickable; buttons don't wrap awkwardly;
-  the layout works on a phone, a tablet and a desktop. CSS Modules and globals.css only.
+## Current version
 
-Out of scope:
-
-- Any change in api/ or shared/.
-- New features. Changes in behaviour or in what is sent to the API.
-- Automated e2e tests, deploy.
-- New packages.
+Not decided yet.
 
 ## Rules
 
