@@ -203,7 +203,7 @@ curl -X PATCH http://localhost:3000/vehicles/VEHICLE_ID/tasks/TASK_ID \
 
 ## Nightly reset of the demo
 
-In the public demo everyone sees and changes the same garage. The GitHub Actions workflow [`reset-demo.yml`](.github/workflows/reset-demo.yml) runs `npm run db:seed` against the production database every night at 01:17 UTC. You can also start it by hand: Actions → Reset the demo → Run workflow.
+In the public demo everyone sees and changes the same garage; a banner at the top of every page says so. The GitHub Actions workflow [`reset-demo.yml`](.github/workflows/reset-demo.yml) runs `npm run db:seed` against the production database every night at 01:17 UTC. You can also start it by hand: Actions → Reset the demo → Run workflow.
 
 - It needs one repository secret: `PRODUCTION_DATABASE_URL`, the address of the production database (Settings → Secrets and variables → Actions). Without it the run fails and nothing is deleted.
 - The schedule works only when the workflow file is on the `main` branch.
