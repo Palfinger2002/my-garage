@@ -12,6 +12,7 @@ type TaskData = Omit<Task, 'id' | 'vehicleId'>;
 
 // Store contract (the store does NOT validate input; routes do that).
 // Every method is async: it returns a Promise of the result shown here.
+//   ping()                                    -> nothing     (throws if the database can't be reached)
 //   createVehicle(data)                       -> vehicle
 //   listVehicles()                            -> vehicle[]
 //   getVehicle(id)                            -> vehicle | null

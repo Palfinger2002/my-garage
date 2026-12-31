@@ -1,9 +1,11 @@
 import express from 'express';
 import type { ErrorRequestHandler } from 'express';
 import { createStore } from './db/store.ts';
+import { healthRouter } from './routes/health.ts';
 import { vehiclesRouter } from './routes/vehicles.ts';
 import { tasksRouter } from './routes/tasks.ts';
 import { NotFoundError, RuleError } from './services/errors.ts';
+import { createHealthService } from './services/health.ts';
 import { createTaskService } from './services/tasks.ts';
 import { createVehicleService } from './services/vehicles.ts';
 
@@ -12,6 +14,8 @@ export function createApp(store = createStore()) {
   const tasks = createTaskService(store);
 
   const app = express();
+  app.use('/health', healthRouter(createHealthService(store)));
+
   app.use(express.json());
 
   app.use('/vehicles', vehiclesRouter(vehicles));

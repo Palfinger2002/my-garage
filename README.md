@@ -108,6 +108,7 @@ The vehicle page:
 
 | Method | Path | Description | Success |
 | --- | --- | --- | --- |
+| GET | `/health` | Check that the API is up and can reach the database | 200 + `{ "status": "ok" }` |
 | POST | `/vehicles` | Create a vehicle | 201 + vehicle |
 | GET | `/vehicles` | List vehicles | 200 + array |
 | GET | `/vehicles/:id` | Get a vehicle | 200 + vehicle |
@@ -127,6 +128,7 @@ Errors are always JSON `{ "error": "message" }`:
 
 - **400**: invalid input, including malformed JSON and a missing or non-object body. Also a vehicle PATCH with a `mileage` lower than the vehicle's current one; nothing in the patch is applied. Also a task that would be `done` without `completedAt` or `mileageAtCompletion`, a `completedAt` in the future, and a mileage correction below the vehicle's highest done task.
 - **404**: unknown vehicle or task, or an unknown route. A task is only reachable through its own vehicle's URL. For task routes the vehicle is checked first, then the task, then the body.
+- **503**: only from `/health`, when the database can't be reached.
 
 Request bodies are JSON. On POST and PATCH, `id`, `vehicleId` and unknown fields are ignored. PATCH validates only the fields you send and leaves the others untouched (defaults are applied on create only).
 

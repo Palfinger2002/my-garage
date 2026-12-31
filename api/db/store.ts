@@ -89,6 +89,11 @@ async function raiseVehicleMileage(tx: Prisma.TransactionClient, task: TaskRow) 
 
 export function createStore(db: PrismaClient = prisma) {
   return {
+    // The smallest query there is. Throws when the database can't be reached.
+    async ping(): Promise<void> {
+      await db.$queryRaw`SELECT 1`;
+    },
+
     // data is a validated body with the defaults filled in (mileage).
     async createVehicle(data: Omit<Vehicle, 'id'>): Promise<Vehicle> {
       const row = await db.vehicle.create({ data: { ...pick(data, VEHICLE_FIELDS), id: randomUUID() } });
