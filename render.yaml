@@ -1,0 +1,23 @@
+# The API on Render (New → Blueprint reads this file). See "Deploy" in the README.
+# No rootDir: npm workspaces install from the project root, and the API needs shared/.
+services:
+  - type: web
+    name: my-garage-api
+    runtime: node
+    plan: free
+    # Choose the region of the Neon database, or the closest one.
+    region: frankfurt
+    # Migrations run here because the free plan has no pre-deploy command. If one fails, the deploy stops
+    # and the old version keeps running. --include=dev: the Prisma CLI is a dev dependency.
+    buildCommand: npm ci --include=dev && npm run db:deploy -w my-garage-api
+    startCommand: npm start -w my-garage-api
+    healthCheckPath: /health
+    envVars:
+      # The same version as in CI.
+      - key: NODE_VERSION
+        value: "24"
+      # sync: false: Render asks for the value, it is never in the repository.
+      - key: DATABASE_URL
+        sync: false
+      - key: API_KEY
+        sync: false

@@ -201,6 +201,27 @@ curl -X PATCH http://localhost:3000/vehicles/VEHICLE_ID/tasks/TASK_ID \
   -d '{"status":"done","completedAt":"2026-12-01","mileageAtCompletion":120500,"actualCost":75}'
 ```
 
+## Deploy
+
+The public demo runs on free plans: the web app on Vercel, the API on Render, the database on Neon. Do it in this order:
+
+1. **Neon**: create a project with PostgreSQL 18 and a database `garage`. Copy the **direct** address (without `-pooler` in the host): migrations need it, and one small API doesn't need the pooler.
+2. **Render**: New → Blueprint, choose this repository. [`render.yaml`](render.yaml) has all the settings; Render asks only for `DATABASE_URL` and `API_KEY`. Every deploy first applies the new migrations. If one fails, the old version keeps running.
+3. **GitHub**: add the secret `PRODUCTION_DATABASE_URL`, then run the workflow "Reset the demo" once. It fills the empty database.
+4. **Vercel**: import this repository and set Root Directory to `web`. Add `API_URL` and `API_KEY`.
+
+| Where | Variable | Example |
+| --- | --- | --- |
+| Vercel | `API_URL` | `https://my-garage-api.onrender.com` (no `/` at the end) |
+| Vercel | `API_KEY` | a long random value, from `openssl rand -hex 32` |
+| Render | `DATABASE_URL` | `postgresql://user:password@ep-example-123.eu-central-1.aws.neon.tech/garage?sslmode=require` |
+| Render | `API_KEY` | the same value as on Vercel |
+| Render | `NODE_VERSION` | `24`, already in `render.yaml` |
+| Render | `PORT` | `10000`; Render sets it by itself |
+| GitHub secret | `PRODUCTION_DATABASE_URL` | the same address as `DATABASE_URL` on Render |
+
+To check the API: `https://<your API>.onrender.com/health` answers `{ "status": "ok" }`. After a change of `API_KEY`, change it in both places and deploy both again.
+
 ## Nightly reset of the demo
 
 In the public demo everyone sees and changes the same garage; a banner at the top of every page says so. The GitHub Actions workflow [`reset-demo.yml`](.github/workflows/reset-demo.yml) runs `npm run db:seed` against the production database every night at 01:17 UTC. You can also start it by hand: Actions → Reset the demo → Run workflow.
