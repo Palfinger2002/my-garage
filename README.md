@@ -199,6 +199,14 @@ curl -X PATCH http://localhost:3000/vehicles/VEHICLE_ID/tasks/TASK_ID \
   -d '{"status":"done","completedAt":"2026-12-01","mileageAtCompletion":120500,"actualCost":75}'
 ```
 
+## Nightly reset of the demo
+
+In the public demo everyone sees and changes the same garage. The GitHub Actions workflow [`reset-demo.yml`](.github/workflows/reset-demo.yml) runs `npm run db:seed` against the production database every night at 01:17 UTC. You can also start it by hand: Actions → Reset the demo → Run workflow.
+
+- It needs one repository secret: `PRODUCTION_DATABASE_URL`, the address of the production database (Settings → Secrets and variables → Actions). Without it the run fails and nothing is deleted.
+- The schedule works only when the workflow file is on the `main` branch.
+- GitHub turns off scheduled workflows in a public repository after 60 days without activity. Turn it on again in the Actions tab.
+
 ## Known limitations
 
 - A done task dated today with a `mileageAtCompletion` below the vehicle's `mileage` is accepted (it counts as a past record and leaves the vehicle's mileage alone).
