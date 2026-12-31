@@ -2,12 +2,13 @@
 import { test, describe, beforeEach } from 'node:test';
 import type { TestContext } from 'node:test';
 import assert from 'node:assert';
-import request from 'supertest';
+import type { Response } from 'supertest';
 import { createApp } from '../app.ts';
 import { createClient, prisma } from '../db/client.ts';
 import { createStore } from '../db/store.ts';
 import type { Store } from '../db/store.ts';
 import type { Task, Vehicle } from '../types.ts';
+import request from './request.ts';
 
 const vehicleData: Omit<Vehicle, 'id'> = { type: 'car', name: 'Daily', make: 'Toyota', model: 'Corolla', mileage: 100 };
 const taskData: Omit<Task, 'id' | 'vehicleId'> = {
@@ -177,7 +178,7 @@ describe('a request that checked old data', () => {
 // The highest mileage of the done tasks must be read after the vehicle is locked, not before.
 test('a mileage correction waits for a done task that is being saved, and sees it', async () => {
   const { id } = await store.createVehicle(vehicleData);
-  let correction: Promise<request.Response> | undefined;
+  let correction: Promise<Response> | undefined;
 
   // Does by hand what createTask does, and stays open until the correction is waiting for the lock.
   await prisma.$transaction(async (tx) => {

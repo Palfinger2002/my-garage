@@ -1,12 +1,12 @@
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert';
-import request from 'supertest';
 import { createApp } from '../app.ts';
 import { createStore } from '../db/store.ts';
 import type { Express } from 'express';
 import type { Response } from 'supertest';
 import type { Store } from '../db/store.ts';
 import type { Summary, Vehicle } from '../types.ts';
+import request from './request.ts';
 
 // Request bodies may hold invalid values on purpose, so their overrides are loose.
 type Body = Record<string, unknown>;

@@ -26,7 +26,7 @@ Set it up once, from the project root:
 
 ```sh
 docker compose up -d --wait   # start PostgreSQL on 127.0.0.1:5432
-cp api/.env.example api/.env  # the database addresses (api/.env is not committed)
+cp api/.env.example api/.env  # the database addresses and the API key (api/.env is not committed)
 cd api
 npm run db:deploy             # create the tables
 ```
@@ -35,12 +35,14 @@ Later you only need `docker compose up -d --wait`. After pulling new changes, ru
 
 The data is kept in a Docker volume, so it survives a restart of the API or the container. `docker compose stop` stops the database and `docker compose down` removes the container; both keep the data. **`docker compose down -v` deletes the data.** To start over, run `docker compose down -v`, then `docker compose up -d --wait` and `npm run db:deploy`.
 
+To try the app with the data from the screenshots below, run `npm run db:seed` in `api/`. **It first deletes everything in the database.**
+
 ### Web app settings
 
 Once, from the project root:
 
 ```sh
-cp web/.env.example web/.env  # the address of the API (web/.env is not committed)
+cp web/.env.example web/.env  # the address and the key of the API (web/.env is not committed)
 ```
 
 ### Run
@@ -69,9 +71,10 @@ npm run typecheck  # tsc --noEmit
 npm run db:deploy    # apply the committed migrations to the development database
 npm run db:migrate   # after editing prisma/schema.prisma: create and apply a new migration
 npm run db:generate  # after editing prisma/schema.prisma: regenerate the Prisma client
+npm run db:seed      # DELETE everything in the development database and fill it with the demo garage
 ```
 
-`npm run dev` and `npm start` read `api/.env`. The database address is `DATABASE_URL`.
+`npm run dev` and `npm start` read `api/.env`. The database address is `DATABASE_URL`. The API doesn't start without `API_KEY`; it must be the same as `API_KEY` in `web/.env`.
 
 `npm test` needs PostgreSQL running and `api/.env`. It uses its own databases (`TEST_DATABASE_URL` and the same name with `_2`), creates and migrates them itself, and deletes their data before every test. The development data is not touched. Test files run one at a time, so don't start two test runs at once.
 
@@ -89,7 +92,9 @@ npm run typecheck  # generate Next.js route types, then tsc --noEmit
 
 ## Web app
 
-The browser only calls the web app. Pages are loaded on the Next.js server, which calls the API at `API_URL`. Changes go through Server Actions, which also run on the Next.js server.
+The browser only calls the web app. Pages are loaded on the Next.js server, which calls the API at `API_URL` and sends the secret `API_KEY` with every request. The key never reaches the browser. Changes go through Server Actions, which also run on the Next.js server.
+
+The free hosting stops the API when nobody uses it, and starting it again takes about a minute. If the API doesn't answer within 5 seconds, the page says that the demo is waking up and updates by itself. A form says that nothing was saved and keeps the typed values. Locally you see the same message when the API is not running; the terminal of the web app shows the address it tried.
 
 - **Garage** (`/`): lists your vehicles and adds new ones.
 - **Vehicle** (`/vehicles/:id`): vehicle details, money spent and planned, and tasks in three columns (Planned, In progress, Done). You can edit or delete the vehicle (deleting it also deletes its tasks), correct a mistyped mileage, and add, edit or delete a task or move it to another status. Moving it to Done asks for the date, the mileage and, optionally, the actual cost.
@@ -106,8 +111,11 @@ The vehicle page:
 
 ## Endpoints
 
+Every request except `GET /health` needs the secret key from `API_KEY` in the `X-API-Key` header.
+
 | Method | Path | Description | Success |
 | --- | --- | --- | --- |
+| GET | `/health` | Check that the API is up and can reach the database | 200 + `{ "status": "ok" }` |
 | POST | `/vehicles` | Create a vehicle | 201 + vehicle |
 | GET | `/vehicles` | List vehicles | 200 + array |
 | GET | `/vehicles/:id` | Get a vehicle | 200 + vehicle |
@@ -126,7 +134,9 @@ In the summary, `spent` is the sum of `actualCost` of the vehicle's `done` tasks
 Errors are always JSON `{ "error": "message" }`:
 
 - **400**: invalid input, including malformed JSON and a missing or non-object body. Also a vehicle PATCH with a `mileage` lower than the vehicle's current one; nothing in the patch is applied. Also a task that would be `done` without `completedAt` or `mileageAtCompletion`, a `completedAt` in the future, and a mileage correction below the vehicle's highest done task.
+- **401**: the `X-API-Key` header is missing or wrong. Checked before everything else, also for an unknown route.
 - **404**: unknown vehicle or task, or an unknown route. A task is only reachable through its own vehicle's URL. For task routes the vehicle is checked first, then the task, then the body.
+- **503**: only from `/health`, when the database can't be reached.
 
 Request bodies are JSON. On POST and PATCH, `id`, `vehicleId` and unknown fields are ignored. PATCH validates only the fields you send and leaves the others untouched (defaults are applied on create only).
 
@@ -138,9 +148,9 @@ Request bodies are JSON. On POST and PATCH, `id`, `vehicleId` and unknown fields
 | --- | --- | --- | --- |
 | `id` | server-set | UUID | |
 | `type` | yes | `car`, `scooter` or `motorcycle` | |
-| `name` | yes | non-empty string | |
-| `make` | yes | non-empty string | |
-| `model` | yes | non-empty string | |
+| `name` | yes | non-empty string, at most 50 characters | |
+| `make` | yes | non-empty string, at most 50 characters | |
+| `model` | yes | non-empty string, at most 50 characters | |
 | `year` | no | integer from 1900 to next year | not set |
 | `mileage` | no | number >= 0; a PATCH can't set it below the current value (400), the same value is fine; to lower it, use the mileage correction | `0` |
 
@@ -150,15 +160,15 @@ Request bodies are JSON. On POST and PATCH, `id`, `vehicleId` and unknown fields
 | --- | --- | --- | --- |
 | `id` | server-set | UUID | |
 | `vehicleId` | server-set | taken from the URL | |
-| `title` | yes | non-empty string | |
+| `title` | yes | non-empty string, at most 100 characters | |
 | `category` | yes | `repair`, `replace`, `upgrade` or `maintenance` | |
 | `status` | no | `planned`, `in_progress` or `done` | `planned` |
 | `priority` | no | `low`, `medium` or `high` | `medium` |
 | `estimatedCost` | no | number >= 0 | not set |
 | `actualCost` | no | number >= 0 | not set |
-| `completedAt` | only when `status` is `done` | ISO date `YYYY-MM-DD` or ISO timestamp with timezone, e.g. `2026-12-01T10:30:00Z`; impossible dates like `2026-02-30` are rejected, and so are dates later than tomorrow (server time, UTC) | not set |
+| `completedAt` | only when `status` is `done` | ISO date `YYYY-MM-DD` or ISO timestamp with timezone, e.g. `2026-12-01T10:30:00Z`; impossible dates like `2026-02-30` are rejected, and so are dates later than tomorrow (server time, UTC); at most 40 characters | not set |
 | `mileageAtCompletion` | only when `status` is `done` | number >= 0 (`0` counts as given) | not set |
-| `notes` | no | string (may be empty) | not set |
+| `notes` | no | string (may be empty), at most 1000 characters | not set |
 
 Any valid `status` can be set at any time (no transition rules). A task with status `done` is the service history, so it must have both `completedAt` and `mileageAtCompletion`, on POST and on PATCH. On PATCH the fields already stored on the task count, so `{"status":"done"}` alone works if the task already has both. If either is missing after the change the request fails with 400 and nothing is saved. The server never fills them in.
 
@@ -170,22 +180,55 @@ Any valid `status` can be set at any time (no transition rules). A task with sta
 
 ```sh
 # start the API first: cd api && npm run dev
+# the key is API_KEY from api/.env
 
 # create a vehicle (copy the "id" from the response)
 curl -X POST http://localhost:3000/vehicles \
+  -H 'X-API-Key: local-dev-key' \
   -H 'Content-Type: application/json' \
   -d '{"type":"car","name":"Daily","make":"Toyota","model":"Corolla","year":2015,"mileage":120000}'
 
 # create a task for it (replace VEHICLE_ID)
 curl -X POST http://localhost:3000/vehicles/VEHICLE_ID/tasks \
+  -H 'X-API-Key: local-dev-key' \
   -H 'Content-Type: application/json' \
   -d '{"title":"Change oil","category":"maintenance","priority":"high","estimatedCost":80}'
 
 # mark it done (replace TASK_ID)
 curl -X PATCH http://localhost:3000/vehicles/VEHICLE_ID/tasks/TASK_ID \
+  -H 'X-API-Key: local-dev-key' \
   -H 'Content-Type: application/json' \
   -d '{"status":"done","completedAt":"2026-12-01","mileageAtCompletion":120500,"actualCost":75}'
 ```
+
+## Deploy
+
+The public demo runs on free plans: the web app on Vercel, the API on Render, the database on Neon. Do it in this order:
+
+1. **Neon**: create a project with PostgreSQL 18 and a database `garage`. Copy the **direct** address (without `-pooler` in the host): migrations need it, and one small API doesn't need the pooler.
+2. **Render**: New → Blueprint, choose this repository. [`render.yaml`](render.yaml) has all the settings; Render asks only for `DATABASE_URL` and `API_KEY`. Every deploy first applies the new migrations. If one fails, the old version keeps running.
+3. **GitHub**: add the secret `PRODUCTION_DATABASE_URL`, then run the workflow "Reset the demo" once. It fills the empty database.
+4. **Vercel**: import this repository and set Root Directory to `web`. Add `API_URL` and `API_KEY`.
+
+| Where | Variable | Example |
+| --- | --- | --- |
+| Vercel | `API_URL` | `https://my-garage-api.onrender.com` (no `/` at the end) |
+| Vercel | `API_KEY` | a long random value, from `openssl rand -hex 32` |
+| Render | `DATABASE_URL` | `postgresql://user:password@ep-example-123.eu-central-1.aws.neon.tech/garage?sslmode=require` |
+| Render | `API_KEY` | the same value as on Vercel |
+| Render | `NODE_VERSION` | `24`, already in `render.yaml` |
+| Render | `PORT` | `10000`; Render sets it by itself |
+| GitHub secret | `PRODUCTION_DATABASE_URL` | the same address as `DATABASE_URL` on Render |
+
+To check the API: `https://<your API>.onrender.com/health` answers `{ "status": "ok" }`. After a change of `API_KEY`, change it in both places and deploy both again.
+
+## Nightly reset of the demo
+
+In the public demo everyone sees and changes the same garage; a banner at the top of every page says so. The GitHub Actions workflow [`reset-demo.yml`](.github/workflows/reset-demo.yml) runs `npm run db:seed` against the production database every night at 01:17 UTC. You can also start it by hand: Actions → Reset the demo → Run workflow.
+
+- It needs one repository secret: `PRODUCTION_DATABASE_URL`, the address of the production database (Settings → Secrets and variables → Actions). Without it the run fails and nothing is deleted.
+- The schedule works only when the workflow file is on the `main` branch.
+- GitHub turns off scheduled workflows in a public repository after 60 days without activity. Turn it on again in the Actions tab.
 
 ## Known limitations
 

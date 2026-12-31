@@ -1,17 +1,25 @@
 import express from 'express';
 import type { ErrorRequestHandler } from 'express';
+import { requireApiKey } from './apiKey.ts';
 import { createStore } from './db/store.ts';
+import { healthRouter } from './routes/health.ts';
 import { vehiclesRouter } from './routes/vehicles.ts';
 import { tasksRouter } from './routes/tasks.ts';
 import { NotFoundError, RuleError } from './services/errors.ts';
+import { createHealthService } from './services/health.ts';
 import { createTaskService } from './services/tasks.ts';
 import { createVehicleService } from './services/vehicles.ts';
 
-export function createApp(store = createStore()) {
+export function createApp(store = createStore(), apiKey = process.env.API_KEY) {
   const vehicles = createVehicleService(store);
   const tasks = createTaskService(store);
 
   const app = express();
+  app.use('/health', healthRouter(createHealthService(store)));
+
+  // Everything below needs the key, and the body of a refused request is not read.
+  app.use(requireApiKey(apiKey));
+
   app.use(express.json());
 
   app.use('/vehicles', vehiclesRouter(vehicles));

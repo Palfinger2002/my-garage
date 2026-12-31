@@ -1,0 +1,15 @@
+.box {
+  max-width: 36rem;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--card);
+}
+
+.text {
+  margin: 0;
+}
+
+.box button {
+  margin-top: var(--space-3);
+}

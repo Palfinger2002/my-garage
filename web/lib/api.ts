@@ -1,4 +1,5 @@
 import 'server-only';
+import { callApi } from './callApi.ts';
 import type {
   MileageCorrection,
   NewTask,
@@ -10,61 +11,32 @@ import type {
   VehiclePatch,
 } from './types.ts';
 
-// Calls the API at API_URL. Only for the Next.js server: pages read with it, Server Actions change
-// with it. 'server-only' breaks the build if a client component imports this file.
+// Calls the API at API_URL with the secret API_KEY. Only for the Next.js server: pages read with it,
+// Server Actions change with it. 'server-only' breaks the build if a client component imports this
+// file, so the key can't reach the browser. Never read API_KEY anywhere else.
 
-const CANT_REACH_API = "Can't reach the API. Is it running on port 3000?";
+export { ApiError, ApiUnavailableError } from './callApi.ts';
 
-// The API answered with an error status. The message is its { error } text.
-export class ApiError extends Error {
-  readonly status: number;
+// Reading: after this the page says that the demo is waking up, and tries again by itself.
+const READ_TIMEOUT_MS = 5_000;
 
-  constructor(message: string, status: number) {
-    super(message);
-    this.status = status;
-  }
+// Read on every call, not on import: "next build" works without these variables.
+function env(name: 'API_URL' | 'API_KEY'): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is not set. Copy web/.env.example to web/.env`);
+  return value;
 }
 
-function hasErrorMessage(body: unknown): body is { error: string } {
-  return typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string';
+// Changes (they have a method) get no time limit: the API could still save a change that was given up,
+// and a second try would save it twice. runAction calls checkApi first instead.
+function request<T>(path: string, init?: { method: string; body?: string }): Promise<T> {
+  const options = init ?? { timeoutMs: READ_TIMEOUT_MS };
+  return callApi<T>({ url: env('API_URL'), key: env('API_KEY') }, path, options);
 }
 
-// Read on every call, not on import: "next build" works without API_URL.
-function baseUrl(): string {
-  const url = process.env.API_URL;
-  if (!url) throw new Error('API_URL is not set. Copy web/.env.example to web/.env');
-  return url;
-}
-
-// Sends JSON and returns the parsed JSON. On an error status it throws an ApiError whose message
-// is the API's { error } text, so components can show err.message as it is.
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const url = `${baseUrl()}${path}`;
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      ...init,
-      cache: 'no-store', // always fresh data
-      headers: { 'Content-Type': 'application/json', ...init.headers },
-    });
-  } catch {
-    throw new Error(CANT_REACH_API);
-  }
-
-  if (res.status === 204) return undefined as T;
-
-  let body: unknown;
-  try {
-    body = await res.json();
-  } catch {
-    body = undefined;
-  }
-
-  if (!res.ok) {
-    if (hasErrorMessage(body)) throw new ApiError(body.error, res.status);
-    throw new ApiError(`Request failed (${res.status})`, res.status);
-  }
-  return body as T;
+// Throws ApiUnavailableError when the API is asleep. The call itself wakes it up.
+export async function checkApi(): Promise<void> {
+  await request('/health');
 }
 
 export function listVehicles(): Promise<Vehicle[]> {

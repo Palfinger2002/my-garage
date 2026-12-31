@@ -161,6 +161,51 @@ describe('valid values', () => {
   });
 });
 
+describe('maximum lengths, on create and patch', () => {
+  const limits = [
+    { field: 'name', max: 50, valid: vehicle, validate: validateVehicle },
+    { field: 'make', max: 50, valid: vehicle, validate: validateVehicle },
+    { field: 'model', max: 50, valid: vehicle, validate: validateVehicle },
+    { field: 'title', max: 100, valid: task, validate: validateTask },
+    { field: 'notes', max: 1000, valid: task, validate: validateTask },
+  ];
+
+  for (const { field, max, valid, validate } of limits) {
+    test(`${field}: ${max} characters are allowed, one more is not`, () => {
+      const longest = 'a'.repeat(max);
+      const created = validate({ ...valid, [field]: longest });
+      assert.strictEqual(created.error, undefined);
+      assert.deepStrictEqual(validate({ [field]: longest }, { partial: true }), { value: { [field]: longest } });
+
+      const error = `${field} must be at most ${max} characters`;
+      assert.deepStrictEqual(validate({ ...valid, [field]: `${longest}a` }), { error });
+      assert.deepStrictEqual(validate({ [field]: `${longest}a` }, { partial: true }), { error });
+    });
+  }
+
+  test('a long text of only spaces is still reported as empty', () => {
+    assert.deepStrictEqual(validateVehicle({ ...vehicle, name: ' '.repeat(51) }), {
+      error: 'name must be a non-empty string',
+    });
+  });
+
+  // A timestamp may have any number of decimals in its seconds.
+  test('completedAt: 40 characters are allowed, one more is not', () => {
+    const longest = `2026-12-01T10:30:00.${'1'.repeat(19)}Z`;
+    const tooLong = `2026-12-01T10:30:00.${'1'.repeat(20)}Z`;
+    assert.strictEqual(longest.length, 40);
+    const error = 'completedAt must be at most 40 characters';
+
+    assert.strictEqual(validateTask({ ...task, completedAt: longest }).value?.completedAt, longest);
+    assert.deepStrictEqual(validateTask({ ...task, completedAt: tooLong }), { error });
+    assert.deepStrictEqual(validateTask({ completedAt: tooLong }, { partial: true }), { error });
+  });
+
+  test('completedAt: a long text that is not a date keeps the date error', () => {
+    assert.deepStrictEqual(validateTask({ ...task, completedAt: 'a'.repeat(41) }), { error: COMPLETED_AT });
+  });
+});
+
 describe('completedAt can not be in the future', () => {
   const FUTURE = 'completedAt can not be in the future';
   const checkBoth = (completedAt: string, error?: string) => {

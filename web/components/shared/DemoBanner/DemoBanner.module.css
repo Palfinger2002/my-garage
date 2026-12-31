@@ -1,0 +1,8 @@
+.banner {
+  margin: 0;
+  /* At the sides: the same as .site-header, so the text starts where the page content does. */
+  padding: var(--space-2) max(var(--page-padding), (100% - 72rem) / 2 + var(--page-padding));
+  background: var(--accent);
+  color: #fff;
+  font-size: var(--text-m);
+}
