@@ -26,7 +26,7 @@ Set it up once, from the project root:
 
 ```sh
 docker compose up -d --wait   # start PostgreSQL on 127.0.0.1:5432
-cp api/.env.example api/.env  # the database addresses (api/.env is not committed)
+cp api/.env.example api/.env  # the database addresses and the API key (api/.env is not committed)
 cd api
 npm run db:deploy             # create the tables
 ```
@@ -71,7 +71,7 @@ npm run db:migrate   # after editing prisma/schema.prisma: create and apply a ne
 npm run db:generate  # after editing prisma/schema.prisma: regenerate the Prisma client
 ```
 
-`npm run dev` and `npm start` read `api/.env`. The database address is `DATABASE_URL`.
+`npm run dev` and `npm start` read `api/.env`. The database address is `DATABASE_URL`. The API doesn't start without `API_KEY`; it must be the same as `API_KEY` in `web/.env`.
 
 `npm test` needs PostgreSQL running and `api/.env`. It uses its own databases (`TEST_DATABASE_URL` and the same name with `_2`), creates and migrates them itself, and deletes their data before every test. The development data is not touched. Test files run one at a time, so don't start two test runs at once.
 
@@ -106,6 +106,8 @@ The vehicle page:
 
 ## Endpoints
 
+Every request except `GET /health` needs the secret key from `API_KEY` in the `X-API-Key` header.
+
 | Method | Path | Description | Success |
 | --- | --- | --- | --- |
 | GET | `/health` | Check that the API is up and can reach the database | 200 + `{ "status": "ok" }` |
@@ -127,6 +129,7 @@ In the summary, `spent` is the sum of `actualCost` of the vehicle's `done` tasks
 Errors are always JSON `{ "error": "message" }`:
 
 - **400**: invalid input, including malformed JSON and a missing or non-object body. Also a vehicle PATCH with a `mileage` lower than the vehicle's current one; nothing in the patch is applied. Also a task that would be `done` without `completedAt` or `mileageAtCompletion`, a `completedAt` in the future, and a mileage correction below the vehicle's highest done task.
+- **401**: the `X-API-Key` header is missing or wrong. Checked before everything else, also for an unknown route.
 - **404**: unknown vehicle or task, or an unknown route. A task is only reachable through its own vehicle's URL. For task routes the vehicle is checked first, then the task, then the body.
 - **503**: only from `/health`, when the database can't be reached.
 
@@ -172,19 +175,23 @@ Any valid `status` can be set at any time (no transition rules). A task with sta
 
 ```sh
 # start the API first: cd api && npm run dev
+# the key is API_KEY from api/.env
 
 # create a vehicle (copy the "id" from the response)
 curl -X POST http://localhost:3000/vehicles \
+  -H 'X-API-Key: local-dev-key' \
   -H 'Content-Type: application/json' \
   -d '{"type":"car","name":"Daily","make":"Toyota","model":"Corolla","year":2015,"mileage":120000}'
 
 # create a task for it (replace VEHICLE_ID)
 curl -X POST http://localhost:3000/vehicles/VEHICLE_ID/tasks \
+  -H 'X-API-Key: local-dev-key' \
   -H 'Content-Type: application/json' \
   -d '{"title":"Change oil","category":"maintenance","priority":"high","estimatedCost":80}'
 
 # mark it done (replace TASK_ID)
 curl -X PATCH http://localhost:3000/vehicles/VEHICLE_ID/tasks/TASK_ID \
+  -H 'X-API-Key: local-dev-key' \
   -H 'Content-Type: application/json' \
   -d '{"status":"done","completedAt":"2026-12-01","mileageAtCompletion":120500,"actualCost":75}'
 ```

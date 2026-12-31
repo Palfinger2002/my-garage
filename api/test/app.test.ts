@@ -1,8 +1,8 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
-import request from 'supertest';
 import { createApp } from '../app.ts';
 import { createStore } from '../db/store.ts';
+import request from './request.ts';
 
 test('unknown route returns 404 with { error }', async () => {
   const app = createApp();

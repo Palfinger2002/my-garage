@@ -1,4 +1,4 @@
-// Points everything that runs for the tests at the test databases. Import it before db/client.ts.
+// Points everything that runs for the tests at the test databases, and sets the test API key. Import it before db/client.ts.
 import { existsSync } from 'node:fs';
 
 // A variable that is already set (CI) wins over the one in the file.
@@ -21,3 +21,7 @@ export const testDatabaseUrl = url;
 export const secondTestDatabaseUrl = second.href;
 
 process.env.DATABASE_URL = url;
+
+// The key the app asks for in the tests. Not the one from .env, so the tests are the same everywhere.
+export const testApiKey = 'test-key';
+process.env.API_KEY = testApiKey;
