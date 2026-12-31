@@ -94,6 +94,8 @@ npm run typecheck  # generate Next.js route types, then tsc --noEmit
 
 The browser only calls the web app. Pages are loaded on the Next.js server, which calls the API at `API_URL` and sends the secret `API_KEY` with every request. The key never reaches the browser. Changes go through Server Actions, which also run on the Next.js server.
 
+The free hosting stops the API when nobody uses it, and starting it again takes about a minute. If the API doesn't answer within 5 seconds, the page says that the demo is waking up and updates by itself. A form says that nothing was saved and keeps the typed values. Locally you see the same message when the API is not running; the terminal of the web app shows the address it tried.
+
 - **Garage** (`/`): lists your vehicles and adds new ones.
 - **Vehicle** (`/vehicles/:id`): vehicle details, money spent and planned, and tasks in three columns (Planned, In progress, Done). You can edit or delete the vehicle (deleting it also deletes its tasks), correct a mistyped mileage, and add, edit or delete a task or move it to another status. Moving it to Done asks for the date, the mileage and, optionally, the actual cost.
 

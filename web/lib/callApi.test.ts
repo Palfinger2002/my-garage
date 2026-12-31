@@ -1,16 +1,20 @@
-import { after, before, describe, it } from 'node:test';
+import { after, before, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { ApiError, callApi } from './callApi.ts';
+import { ApiError, ApiUnavailableError, callApi } from './callApi.ts';
 
 // A small real server instead of the API: it remembers the last request and sends the chosen answer.
-let answer = { status: 200, body: '{}' };
+// hang: 'answer' never answers, 'body' stops in the middle of the body.
+let answer: { status: number; body: string; hang?: 'answer' | 'body' } = { status: 200, body: '{}' };
 let last: IncomingMessage;
 const server = createServer((req, res) => {
   last = req;
-  res.writeHead(answer.status).end(answer.body);
+  if (answer.hang === 'answer') return;
+  res.writeHead(answer.status);
+  if (answer.hang === 'body') res.write(answer.body);
+  else res.end(answer.body);
 });
 
 let api: { url: string; key: string };
@@ -18,7 +22,14 @@ before(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   api = { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, key: 'secret-key' };
 });
-after(() => server.close());
+after(() => {
+  server.closeAllConnections();
+  server.close();
+});
+
+// An API that does not answer is logged. Not printed in the tests, only remembered.
+const log = mock.method(console, 'error', () => {});
+beforeEach(() => log.mock.resetCalls());
 
 describe('callApi', () => {
   it('sends the API key with every method', async () => {
@@ -63,5 +74,36 @@ describe('callApi', () => {
       assert.ok(!err.message.includes('secret-key'));
       return true;
     });
+    assert.ok(!JSON.stringify(log.mock.calls.map((call) => call.arguments.map(String))).includes('secret-key'));
+  });
+});
+
+// Render stops the API when nobody uses it. Until it is up again, any of these can happen.
+describe('callApi, when the API is asleep or stopped', () => {
+  it('throws ApiUnavailableError when nothing listens at the address, and logs the address', async () => {
+    await assert.rejects(callApi({ url: 'http://127.0.0.1:1', key: 'k' }, '/vehicles'), ApiUnavailableError);
+    assert.match(String(log.mock.calls[0].arguments[0]), /http:\/\/127\.0\.0\.1:1\/vehicles/);
+  });
+
+  it('throws ApiUnavailableError for 502, 503 and 504, even with an { error } text', async () => {
+    for (const status of [502, 503, 504]) {
+      answer = { status, body: '{"error":"Database is not available"}' };
+      await assert.rejects(callApi(api, '/health'), ApiUnavailableError);
+    }
+  });
+
+  it('throws ApiUnavailableError for a page that is not JSON, such as a loading page of the hosting', async () => {
+    answer = { status: 200, body: '<html>Starting…</html>' };
+    await assert.rejects(callApi(api, '/vehicles'), ApiUnavailableError);
+  });
+
+  it('throws ApiUnavailableError when there is no answer in time', async () => {
+    answer = { status: 200, body: '', hang: 'answer' };
+    await assert.rejects(callApi(api, '/vehicles', { timeoutMs: 50 }), ApiUnavailableError);
+  });
+
+  it('throws ApiUnavailableError when the answer stops in the middle', async () => {
+    answer = { status: 200, body: '[{"id":', hang: 'body' };
+    await assert.rejects(callApi(api, '/vehicles', { timeoutMs: 50 }), ApiUnavailableError);
   });
 });

@@ -15,7 +15,10 @@ import type {
 // Server Actions change with it. 'server-only' breaks the build if a client component imports this
 // file, so the key can't reach the browser. Never read API_KEY anywhere else.
 
-export { ApiError } from './callApi.ts';
+export { ApiError, ApiUnavailableError } from './callApi.ts';
+
+// Reading: after this the page says that the demo is waking up, and tries again by itself.
+const READ_TIMEOUT_MS = 5_000;
 
 // Read on every call, not on import: "next build" works without these variables.
 function env(name: 'API_URL' | 'API_KEY'): string {
@@ -24,8 +27,16 @@ function env(name: 'API_URL' | 'API_KEY'): string {
   return value;
 }
 
+// Changes (they have a method) get no time limit: the API could still save a change that was given up,
+// and a second try would save it twice. runAction calls checkApi first instead.
 function request<T>(path: string, init?: { method: string; body?: string }): Promise<T> {
-  return callApi<T>({ url: env('API_URL'), key: env('API_KEY') }, path, init);
+  const options = init ?? { timeoutMs: READ_TIMEOUT_MS };
+  return callApi<T>({ url: env('API_URL'), key: env('API_KEY') }, path, options);
+}
+
+// Throws ApiUnavailableError when the API is asleep. The call itself wakes it up.
+export async function checkApi(): Promise<void> {
+  await request('/health');
 }
 
 export function listVehicles(): Promise<Vehicle[]> {
