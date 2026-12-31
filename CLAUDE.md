@@ -84,7 +84,28 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 
 ## Current version
 
-Not decided yet.
+In scope:
+
+- GET /health returns 200 when the API is up and can reach the database. It needs no API key.
+- Every other request needs the secret key from API_KEY in a header; without it the API returns 401.
+  The Next.js server sends the key with every request. It never reaches the browser. Tests use a key too.
+- npm run db:seed (in api/) empties the database and fills it with demo data:
+  the three vehicles and their tasks from the README screenshots.
+- A scheduled GitHub Actions workflow runs the seed against the production database every night.
+  The database address is a GitHub secret.
+- A "Demo" banner at the top of every page: everyone sees the same garage, and it resets every night.
+- Maximum lengths for text fields in the Zod schemas, with tests. Error texts in the same style as the others.
+- Production settings: the API listens on PORT; migrations run on every deploy;
+  api/.env.example and web/.env.example list every variable.
+- While the API is waking up (cold start), the page shows a clear message, not an error.
+- All tests pass, with new tests for the API key, /health and the maximum lengths.
+
+Out of scope:
+
+- Creating accounts on Vercel, Render, Neon.
+- Exit users, anonim sessions.
+- Paid plans.
+- New functions application.
 
 ## Rules
 
