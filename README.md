@@ -138,9 +138,9 @@ Request bodies are JSON. On POST and PATCH, `id`, `vehicleId` and unknown fields
 | --- | --- | --- | --- |
 | `id` | server-set | UUID | |
 | `type` | yes | `car`, `scooter` or `motorcycle` | |
-| `name` | yes | non-empty string | |
-| `make` | yes | non-empty string | |
-| `model` | yes | non-empty string | |
+| `name` | yes | non-empty string, at most 50 characters | |
+| `make` | yes | non-empty string, at most 50 characters | |
+| `model` | yes | non-empty string, at most 50 characters | |
 | `year` | no | integer from 1900 to next year | not set |
 | `mileage` | no | number >= 0; a PATCH can't set it below the current value (400), the same value is fine; to lower it, use the mileage correction | `0` |
 
@@ -150,15 +150,15 @@ Request bodies are JSON. On POST and PATCH, `id`, `vehicleId` and unknown fields
 | --- | --- | --- | --- |
 | `id` | server-set | UUID | |
 | `vehicleId` | server-set | taken from the URL | |
-| `title` | yes | non-empty string | |
+| `title` | yes | non-empty string, at most 100 characters | |
 | `category` | yes | `repair`, `replace`, `upgrade` or `maintenance` | |
 | `status` | no | `planned`, `in_progress` or `done` | `planned` |
 | `priority` | no | `low`, `medium` or `high` | `medium` |
 | `estimatedCost` | no | number >= 0 | not set |
 | `actualCost` | no | number >= 0 | not set |
-| `completedAt` | only when `status` is `done` | ISO date `YYYY-MM-DD` or ISO timestamp with timezone, e.g. `2026-12-01T10:30:00Z`; impossible dates like `2026-02-30` are rejected, and so are dates later than tomorrow (server time, UTC) | not set |
+| `completedAt` | only when `status` is `done` | ISO date `YYYY-MM-DD` or ISO timestamp with timezone, e.g. `2026-12-01T10:30:00Z`; impossible dates like `2026-02-30` are rejected, and so are dates later than tomorrow (server time, UTC); at most 40 characters | not set |
 | `mileageAtCompletion` | only when `status` is `done` | number >= 0 (`0` counts as given) | not set |
-| `notes` | no | string (may be empty) | not set |
+| `notes` | no | string (may be empty), at most 1000 characters | not set |
 
 Any valid `status` can be set at any time (no transition rules). A task with status `done` is the service history, so it must have both `completedAt` and `mileageAtCompletion`, on POST and on PATCH. On PATCH the fields already stored on the task count, so `{"status":"done"}` alone works if the task already has both. If either is missing after the change the request fails with 400 and nothing is saved. The server never fills them in.
 

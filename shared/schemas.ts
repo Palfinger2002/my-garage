@@ -13,10 +13,15 @@ import { TASK_CATEGORIES, TASK_PRIORITIES, TASK_STATUSES, VEHICLE_TYPES } from '
 const requiredOr = (field: string, message: string) => (issue: { input?: unknown }) =>
   issue.input === undefined ? `${field} is required` : message;
 
+const tooLong = (field: string, max: number) => ({ error: `${field} must be at most ${max} characters` });
+
 // Checked with refine, not .trim(): trim would change the saved text.
-const nonEmptyString = (field: string) => {
+const nonEmptyString = (field: string, max: number) => {
   const message = `${field} must be a non-empty string`;
-  return z.string({ error: requiredOr(field, message) }).refine((s) => s.trim().length > 0, { error: message });
+  return z
+    .string({ error: requiredOr(field, message) })
+    .refine((s) => s.trim().length > 0, { error: message })
+    .max(max, tooLong(field, max));
 };
 
 const oneOf = <const T extends readonly string[]>(field: string, options: T) =>
@@ -73,11 +78,13 @@ function isNotInFuture(v: string): boolean {
   return Date.parse(v) < dayAfterTomorrow;
 }
 
-// A value that is not a date can fail both checks; the first error is the one reported.
+// A value can fail several checks; the first error is the one reported.
+// The maximum length is for timestamps: their seconds may have any number of decimals.
 const isoDate = z
   .string({ error: DATE_ERROR })
   .refine(isIsoDateOrTimestamp, { error: DATE_ERROR })
-  .refine(isNotInFuture, { error: 'completedAt can not be in the future' });
+  .refine(isNotInFuture, { error: 'completedAt can not be in the future' })
+  .max(40, tooLong('completedAt', 40));
 
 const bodyError = { error: 'Request body must be a JSON object' };
 
@@ -88,9 +95,9 @@ export const vehicleSchema = z.object(
   {
     id: z.string(),
     type: oneOf('type', VEHICLE_TYPES),
-    name: nonEmptyString('name'),
-    make: nonEmptyString('make'),
-    model: nonEmptyString('model'),
+    name: nonEmptyString('name', 50),
+    make: nonEmptyString('make', 50),
+    model: nonEmptyString('model', 50),
     year: year.optional(),
     mileage: nonNegativeNumber('mileage'),
   },
@@ -101,7 +108,7 @@ export const taskSchema = z.object(
   {
     id: z.string(),
     vehicleId: z.string(),
-    title: nonEmptyString('title'),
+    title: nonEmptyString('title', 100),
     category: oneOf('category', TASK_CATEGORIES),
     status: oneOf('status', TASK_STATUSES),
     priority: oneOf('priority', TASK_PRIORITIES),
@@ -109,7 +116,7 @@ export const taskSchema = z.object(
     actualCost: nonNegativeNumber('actualCost').optional(),
     completedAt: isoDate.optional(), // required when status is done (checked in the API)
     mileageAtCompletion: nonNegativeNumber('mileageAtCompletion').optional(), // same
-    notes: z.string({ error: 'notes must be a string' }).optional(),
+    notes: z.string({ error: 'notes must be a string' }).max(1000, tooLong('notes', 1000)).optional(),
   },
   bodyError,
 );
