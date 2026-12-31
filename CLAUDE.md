@@ -38,6 +38,26 @@ Personal app to track repairs, replacements and upgrades for my vehicles
   One day of slack covers every time zone.
 - POST /vehicles/:id/mileage-correction can lower a vehicle's mileage, but not below the highest
   mileageAtCompletion among its done tasks (400). The normal PATCH still can't lower it.
+- Text fields have maximum lengths, set in the Zod schemas in shared/ and covered by tests.
+
+## API key and health check
+
+- GET /health returns 200 when the API is up and can reach the database, 503 when it can't. It needs no API key.
+- Every other request needs the secret key from API_KEY in the X-API-Key header; without it the API returns 401.
+  The Next.js server sends the key with every request. It never reaches the browser. Tests use a key too.
+
+## Demo and deploy
+
+- The public demo: the web app on Vercel, the API on Render (render.yaml), the database on Neon. Free plans only.
+  The steps are in the README, section "Deploy".
+- The API listens on PORT. Migrations run on every deploy.
+- api/.env.example and web/.env.example list every variable. Add new ones there.
+- npm run db:seed (in api/) empties the database and fills it with demo data (api/db/demoData.ts):
+  the three vehicles and their tasks from the README screenshots.
+- A scheduled GitHub Actions workflow (reset-demo.yml) runs the seed against the production database every night.
+  The database address is the GitHub secret PRODUCTION_DATABASE_URL.
+- The "Demo" banner at the top of every page says that everyone sees the same garage and that it resets every night.
+- While the API is waking up (cold start), the page shows a clear message, not an error.
 
 ## Web app
 
@@ -84,28 +104,7 @@ Personal app to track repairs, replacements and upgrades for my vehicles
 
 ## Current version
 
-In scope:
-
-- GET /health returns 200 when the API is up and can reach the database. It needs no API key.
-- Every other request needs the secret key from API_KEY in a header; without it the API returns 401.
-  The Next.js server sends the key with every request. It never reaches the browser. Tests use a key too.
-- npm run db:seed (in api/) empties the database and fills it with demo data:
-  the three vehicles and their tasks from the README screenshots.
-- A scheduled GitHub Actions workflow runs the seed against the production database every night.
-  The database address is a GitHub secret.
-- A "Demo" banner at the top of every page: everyone sees the same garage, and it resets every night.
-- Maximum lengths for text fields in the Zod schemas, with tests. Error texts in the same style as the others.
-- Production settings: the API listens on PORT; migrations run on every deploy;
-  api/.env.example and web/.env.example list every variable.
-- While the API is waking up (cold start), the page shows a clear message, not an error.
-- All tests pass, with new tests for the API key, /health and the maximum lengths.
-
-Out of scope:
-
-- Creating accounts on Vercel, Render, Neon.
-- Exit users, anonim sessions.
-- Paid plans.
-- New functions application.
+Not decided yet.
 
 ## Rules
 
