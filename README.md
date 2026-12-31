@@ -40,7 +40,7 @@ The data is kept in a Docker volume, so it survives a restart of the API or the 
 Once, from the project root:
 
 ```sh
-cp web/.env.example web/.env  # the address of the API (web/.env is not committed)
+cp web/.env.example web/.env  # the address and the key of the API (web/.env is not committed)
 ```
 
 ### Run
@@ -89,7 +89,7 @@ npm run typecheck  # generate Next.js route types, then tsc --noEmit
 
 ## Web app
 
-The browser only calls the web app. Pages are loaded on the Next.js server, which calls the API at `API_URL`. Changes go through Server Actions, which also run on the Next.js server.
+The browser only calls the web app. Pages are loaded on the Next.js server, which calls the API at `API_URL` and sends the secret `API_KEY` with every request. The key never reaches the browser. Changes go through Server Actions, which also run on the Next.js server.
 
 - **Garage** (`/`): lists your vehicles and adds new ones.
 - **Vehicle** (`/vehicles/:id`): vehicle details, money spent and planned, and tasks in three columns (Planned, In progress, Done). You can edit or delete the vehicle (deleting it also deletes its tasks), correct a mistyped mileage, and add, edit or delete a task or move it to another status. Moving it to Done asks for the date, the mileage and, optionally, the actual cost.
