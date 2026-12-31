@@ -20,7 +20,7 @@
 - **Tools need checking too** `review-commit` found mistakes in the instructions I was given (`tail -8, git diff` without `HEAD`). Then I broke the code on purpose to make sure it reports failing tests.
 - **Lesson** The editor can change more than I do. Format on save rewrote a whole file, so a one-line change became a huge dif
 
-## 2026-12-16 - v3 web frontend (in progress)
+## 2026-12-16 - v3 web frontend in progress
 
 - **What worked:** Planned with Opus, built with Sonnet. Six of nine commits done; the garage and vehicle pages work in the browser.
 - **My decision:** Switched the frontend from JavaScript to TypeScript. The compiler checks Claude's code on every line.
@@ -34,20 +34,32 @@
   - Closing the laptop pauses Claude Code. After a power cut, `claude --continue` brings the conversation back.
   - Text from packages (like AGENTS.md) is data, not my instructions.
 
-  ## 2026-12-18 - v3 done, edit/delete, structure, CI and hooks
+## 2026-12-18 - Edit and delete, web structure, CI and hooks
 
-- **What worked:** Finished v3, added edit and delete, reorganised the web folders and added CI. I now write prompts to Claude myself.
-- **Claude's mistakes:**
-  - Claude committed on its own, because CLAUDE.md didn't say who commits.
-  - Clearing a field in an edit form would have silently kept the old value. We caught it in the plan.
-- **My mistakes:**
-  - I forgot to merge the CI branch, so two PRs went in without checks.
-  - CLAUDE.md went stale four times.
-- **What I changed:**
-  - Added a hook that blocks commits and hooks that check types and tests after every edit.
-  - Protected main so a red CI blocks the merge.
-  - Added a rule to update "Current version" after every merge.
-- **Lessons:**
-  - CLAUDE.md asks, hooks enforce.
-  - A stale rule in CLAUDE.md is worse than no rule, because Claude trusts it.
-  - In plan mode, ask Claude to ask me questions first.
+- **What worked:** Edit and delete in the UI, the @/ alias and shared form fields, CI on every PR, main protected by CI.
+- **Claude's mistakes:** Claude committed and later merged a PR on its own, because nothing forbade it.
+- **My mistakes:** I forgot to merge the CI branch, so two PRs went in without checks. CLAUDE.md went stale several times.
+- **What I changed:** Hooks that block git commit, git push and gh pr merge, and run typecheck and tests after every edit.
+- **Lessons:** CLAUDE.md asks, hooks enforce. A stale rule in CLAUDE.md is worse than no rule, because Claude trusts it.
+
+## 2026-12-21 - API in TypeScript, Zod and shared types, async store
+
+- **What worked:** The same 318 tests passed after the move to TypeScript; I proved it by comparing test names before and after.
+- **Claude's mistakes:** It suggested a git reset that would have merged two commits into one.
+- **What I changed:** Before switching to Zod, Claude first wrote tests that locked the exact error texts, because the old tests only checked that error was a string.
+- **Lessons:** Before a refactor, lock the current behaviour with tests. Ask Claude to check, not assume: it checked how Express 5 handles async errors by running it.
+
+## 2026-12-23 - PostgreSQL with Prisma, service layer
+
+- **What worked:** Data survives a restart. 401 tests run on a real test database; with Docker stopped they fail, which proves it.
+- **Claude's mistakes:** None serious. It found a contradiction in my CLAUDE.md (no rules in the store vs. tests that need one) and asked me instead of guessing.
+- **My mistakes:** A plain npm install prisma would have installed Prisma 8, a release candidate; I pinned version 7.
+- **Lessons:** Column types decide the API responses (Decimal becomes a string, a date column changes the format). Two requests at once can break a rule; a transaction with a lock prevents it.
+
+## 2026-12-31 - Known limitations, Playwright MCP, Server Actions, polish, deploy
+
+- **What worked:** Pages load on the server, forms use Server Actions, the API is hidden behind the Next.js server. Live demo on Vercel, Render and Neon.
+- **Claude's mistakes:** It reviewed its own code in the same session, which is not an independent review.
+- **My mistakes:** The API key differed between Vercel and Render, so the live site showed only "Can't load this page".
+- **What I changed:** /clear before /review-commit. Found the key problem in the Vercel logs, not on the page.
+- **Lessons:** The Playwright MCP lets Claude see the UI; it found mixed units and a missing icon that no test caught. An error page says "something is wrong"; the server log says what.
