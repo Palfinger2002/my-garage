@@ -5,6 +5,9 @@ import { prisma } from './client.ts';
 
 export type Store = ReturnType<typeof createStore>;
 
+// What replaceAll takes.
+export type VehicleWithTasks = Vehicle & { tasks: Omit<Task, 'vehicleId'>[] };
+
 // The fields a caller may write. id and vehicleId are not here, so the ones in the data or in a
 // patch are ignored.
 const VEHICLE_FIELDS = ['type', 'name', 'make', 'model', 'year', 'mileage'] as const;
@@ -92,6 +95,22 @@ export function createStore(db: PrismaClient = prisma) {
     // The smallest query there is. Throws when the database can't be reached.
     async ping(): Promise<void> {
       await db.$queryRaw`SELECT 1`;
+    },
+
+    // Deletes everything and saves the given garage, with the given ids. In one transaction: nobody
+    // sees an empty garage, and if it fails, the old data stays. Only for the demo data (db/seed.ts).
+    async replaceAll(vehicles: VehicleWithTasks[]): Promise<void> {
+      await db.$transaction(
+        async (tx) => {
+          await tx.vehicle.deleteMany(); // the tasks go with them
+          await tx.vehicle.createMany({ data: vehicles.map((v) => ({ ...pick(v, VEHICLE_FIELDS), id: v.id })) });
+          await tx.task.createMany({
+            data: vehicles.flatMap((v) => v.tasks.map((t) => ({ ...taskColumns(t), id: t.id, vehicleId: v.id }))),
+          });
+        },
+        // The defaults (2 and 5 seconds) can be too short for a remote database that is asleep.
+        { maxWait: 30_000, timeout: 30_000 },
+      );
     },
 
     // data is a validated body with the defaults filled in (mileage).

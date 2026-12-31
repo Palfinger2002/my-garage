@@ -35,6 +35,8 @@ Later you only need `docker compose up -d --wait`. After pulling new changes, ru
 
 The data is kept in a Docker volume, so it survives a restart of the API or the container. `docker compose stop` stops the database and `docker compose down` removes the container; both keep the data. **`docker compose down -v` deletes the data.** To start over, run `docker compose down -v`, then `docker compose up -d --wait` and `npm run db:deploy`.
 
+To try the app with the data from the screenshots below, run `npm run db:seed` in `api/`. **It first deletes everything in the database.**
+
 ### Web app settings
 
 Once, from the project root:
@@ -69,6 +71,7 @@ npm run typecheck  # tsc --noEmit
 npm run db:deploy    # apply the committed migrations to the development database
 npm run db:migrate   # after editing prisma/schema.prisma: create and apply a new migration
 npm run db:generate  # after editing prisma/schema.prisma: regenerate the Prisma client
+npm run db:seed      # DELETE everything in the development database and fill it with the demo garage
 ```
 
 `npm run dev` and `npm start` read `api/.env`. The database address is `DATABASE_URL`. The API doesn't start without `API_KEY`; it must be the same as `API_KEY` in `web/.env`.

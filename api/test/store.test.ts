@@ -13,6 +13,7 @@ type TaskData = Omit<Task, 'id' | 'vehicleId'>;
 // Store contract (the store does NOT validate input; routes do that).
 // Every method is async: it returns a Promise of the result shown here.
 //   ping()                                    -> nothing     (throws if the database can't be reached)
+//   replaceAll(vehicles with their tasks)     -> nothing     (deletes everything that was there)
 //   createVehicle(data)                       -> vehicle
 //   listVehicles()                            -> vehicle[]
 //   getVehicle(id)                            -> vehicle | null
@@ -576,5 +577,51 @@ describe('isolation', () => {
     input.name = 'Mutated input';
 
     assert.strictEqual((await store.getVehicle(v.id))!.name, 'Daily');
+  });
+});
+
+describe('replaceAll', () => {
+  const garage = [
+    {
+      ...vehicleData({ name: 'First' }),
+      id: 'v1',
+      tasks: [
+        { ...taskData({ title: 'A' }), id: 't1' },
+        { ...taskData({ title: 'B' }), id: 't2' },
+      ],
+    },
+    { ...vehicleData({ name: 'Second' }), id: 'v2', tasks: [] },
+  ];
+  const everything = async () => {
+    const vehicles = await store.listVehicles();
+    return Promise.all(vehicles.map(async (v) => ({ ...v, tasks: await store.listTasks(v.id) })));
+  };
+  const saved = garage.map((v) => ({ ...v, tasks: v.tasks.map((t) => ({ ...t, vehicleId: v.id })) }));
+
+  test('deletes what was there and saves the given vehicles and tasks, with their ids and order', async () => {
+    const old = await store.createVehicle(vehicleData());
+    await store.createTask(old.id, taskData());
+
+    await store.replaceAll(garage);
+
+    assert.deepStrictEqual(await everything(), saved);
+  });
+
+  test('gives the same result the second time, also after changes', async () => {
+    await store.replaceAll(garage);
+    await store.updateVehicle('v1', { name: 'Changed' });
+    await store.deleteTask('v1', 't1');
+
+    await store.replaceAll(garage);
+
+    assert.deepStrictEqual(await everything(), saved);
+  });
+
+  test('keeps the old data when something fails', async () => {
+    const old = await store.createVehicle(vehicleData());
+
+    await assert.rejects(store.replaceAll([garage[1], garage[1]])); // the same id twice
+
+    assert.deepStrictEqual(await store.listVehicles(), [old]);
   });
 });
