@@ -1,6 +1,66 @@
 # My Garage
 
-Personal app to track repairs, replacements and upgrades for my car, scooter and motorcycle.
+An app to track repairs, replacements and upgrades for my car, scooter and motorcycle.
+
+**Live demo: https://my-garage-beige.vercel.app**
+
+The first load can take about a minute, because the free API sleeps when nobody uses it. Everyone sees and changes the same garage, and the demo resets every night.
+
+The garage page:
+
+![The garage page: three vehicle cards and the form to add a vehicle](docs/screenshots/garage.png)
+
+The vehicle page:
+
+![The vehicle page: vehicle details, spent and planned totals, tasks in the Planned, In progress and Done columns, and the form to add a task](docs/screenshots/vehicle.png)
+
+## Features
+
+- Add, edit and delete vehicles (car, scooter, motorcycle).
+- Add, edit and delete tasks, and move them between three columns: Planned, In progress, Done.
+- Done tasks are the service history: each one has a date and a mileage.
+- Money spent and planned for each vehicle.
+- A done task with a higher mileage raises the vehicle's mileage. A separate form corrects a mistyped mileage.
+- A message instead of an error while the API is waking up.
+
+## Tech stack
+
+- **Frontend:** Next.js 16 (App Router, Server Components, Server Actions), React 19, TypeScript, CSS Modules
+- **Backend:** Node.js, Express 5, TypeScript, Zod 4 (the schemas are shared with the web app)
+- **Database:** PostgreSQL 18, Prisma 7
+- **Testing and CI:** node:test, supertest, GitHub Actions
+- **Hosting:** Vercel (web app), Render (API), Neon (database), all on free plans
+
+## Architecture
+
+```mermaid
+flowchart LR
+    browser["Browser"] --> web["Next.js<br/>(Vercel)"]
+    web -->|"JSON + X-API-Key"| api["Express API<br/>(Render)"]
+    api -->|"Prisma"| db[("PostgreSQL<br/>(Neon)")]
+```
+
+The browser never calls the API. Every API request needs a secret key (except the health check), and anything sent to the browser can be read by its user, so only the Next.js server has the key. Pages load their data on that server and changes go through Server Actions; [`web/lib/api.ts`](web/lib/api.ts) imports `server-only`, so the build fails if a client component imports it.
+
+## Testing and CI
+
+- **API: 491 tests.** They check the endpoints, input validation and its error messages, the business rules, the API key, the demo data, and the database layer. They run against a real PostgreSQL test database.
+- **Web: 79 tests.** They check the helper functions: formatting, labels, turning form data into API requests, grouping tasks, and the API client. There are no automated UI tests; I check the pages by hand and with the Playwright MCP.
+- **CI:** [GitHub Actions](.github/workflows/ci.yml) runs the tests and the type check of both apps, and builds the web app, on every pull request and on every push to `main`. `main` requires both jobs to pass.
+
+## How I built this with Claude Code
+
+The code was written with an AI assistant, Claude Code, and reviewed by me.
+
+- **Scope:** [`CLAUDE.md`](CLAUDE.md) holds the rules of the project. For most versions it also had a "Current version" section with what is in scope and what is not. After a merge, its rules move into the permanent sections ([history of the file](https://github.com/Palfinger2002/my-garage/commits/main/CLAUDE.md)).
+- **Plan mode:** Claude proposes a plan and I correct it before the code is written. For example, the first plan for v1 included rules that belonged to v2.
+- **Tests first:** the rule in `CLAUDE.md` is to write the tests before the code.
+- **Review:** [`/review-commit`](.claude/skills/review-commit/SKILL.md), added after v2, runs the tests and type checks and answers six questions about the uncommitted changes. One of them is how to break the new code on purpose to see if a test fails. I use it before I commit.
+- **Hooks:** added on 18 December 2026, after Claude committed on its own. [One hook](.claude/hooks/block-git-commit.sh) blocks `git commit` and `git push` when Claude tries to run them, and since 21 December also `gh pr merge`. [Two others](.claude/hooks) run after Claude edits a file: a type check for `web/` and `shared/`, and a type check plus the API tests for `api/` and `shared/`.
+- **Playwright MCP:** added on 30 December 2026 ([`.mcp.json`](.mcp.json)). Claude opens the changed pages in a browser and checks them.
+- **Notes:** [`LEARNING.md`](LEARNING.md) lists what worked, Claude's mistakes, my mistakes, and what I changed after them.
+
+## Project structure
 
 Each vehicle has tasks (repair, replace, upgrade, maintenance). A task marked `done` is the service history; there is no separate history entity.
 
@@ -35,7 +95,7 @@ Later you only need `docker compose up -d --wait`. After pulling new changes, ru
 
 The data is kept in a Docker volume, so it survives a restart of the API or the container. `docker compose stop` stops the database and `docker compose down` removes the container; both keep the data. **`docker compose down -v` deletes the data.** To start over, run `docker compose down -v`, then `docker compose up -d --wait` and `npm run db:deploy`.
 
-To try the app with the data from the screenshots below, run `npm run db:seed` in `api/`. **It first deletes everything in the database.**
+To try the app with the data from the screenshots above, run `npm run db:seed` in `api/`. **It first deletes everything in the database.**
 
 ### Web app settings
 
@@ -100,14 +160,6 @@ The free hosting stops the API when nobody uses it, and starting it again takes 
 - **Vehicle** (`/vehicles/:id`): vehicle details, money spent and planned, and tasks in three columns (Planned, In progress, Done). You can edit or delete the vehicle (deleting it also deletes its tasks), correct a mistyped mileage, and add, edit or delete a task or move it to another status. Moving it to Done asks for the date, the mileage and, optionally, the actual cost.
 
 Money is shown in hryvnias and distances in kilometres, for example "1 650,50 UAH" and "120 000 km".
-
-The garage page:
-
-![The garage page: three vehicle cards and the form to add a vehicle](docs/screenshots/garage.png)
-
-The vehicle page:
-
-![The vehicle page: vehicle details, spent and planned totals, tasks in the Planned, In progress and Done columns, and the form to add a task](docs/screenshots/vehicle.png)
 
 ## Endpoints
 
@@ -235,3 +287,7 @@ In the public demo everyone sees and changes the same garage; a banner at the to
 - A done task dated today with a `mileageAtCompletion` below the vehicle's `mileage` is accepted (it counts as a past record and leaves the vehicle's mileage alone).
 - Text containing the NUL character (`\u0000` in a JSON body, or `%00` in an id in the URL) returns 500: PostgreSQL can't store it.
 - An unpaired surrogate in text (e.g. `\ud800`) is saved as the replacement character `�`.
+
+## License
+
+[MIT](LICENSE)
